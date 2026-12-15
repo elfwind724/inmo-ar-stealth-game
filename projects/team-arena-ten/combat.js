@@ -142,7 +142,7 @@ export function createArena(level, index=0, opts={}) {
       chain:0, seen:false, signal:0,
       jog:0, lap:0, runTime:0, station:0, inView:false,
       scale:(COURSE[type]||COURSE.scout).size,
-      behavior:opts.team || spec.motion ? 'move' : 'ready', recovery:0, rest:0,
+      behavior:opts.team || spec.motion ? 'move' : 'ready', recovery:0, rest:0, refillInterrupted:false,
       recoveryDuration:type==='scout'?1.35:type==='sentry'?1.6:type==='guard'?1.25:.68,
       lane:i%2 ? -1 : 1, pauseAtMark:opening&&i===0?1.9:0
     };
@@ -404,17 +404,25 @@ export function createArena(level, index=0, opts={}) {
       // An actual stop, not just a blink of light. Pause this teammate's
       // course and signal, not the whole arena. A rapid series still gets
       // fresh dye and score on every mark without locking a player forever.
+      const refillHit=Boolean(opts.team&&b.rest>0&&(b.behavior==='dock'||b.behavior==='charge'));
+      // The first tag of a NEW refill gets one visible stop, even if the
+      // previous walking/warning pose still owns the normal repeat grace.
+      // A burst of extra colour cannot chain-lock the same refill.
+      const refillInterrupted=Boolean(refillHit&&!final&&!b.refillInterrupted);
       let staggerDuration=0;
-      if(opts.team && !final && s.time>=b.staggerReady){
-        b.stagger=b.staggerDuration=staggerDuration=b.type==='boss'?.15:bullseye?.26:.22;
+      if(opts.team&&!final&&(refillInterrupted||(!refillHit&&s.time>=b.staggerReady))){
+        const time=b.type==='boss'?(refillInterrupted?.21:.15):
+          refillInterrupted?(bullseye?.33:.29):bullseye?.26:.22;
+        b.stagger=b.staggerDuration=staggerDuration=Math.max(b.stagger,time);
         b.staggerReady=s.time+staggerDuration+(b.type==='boss'?.35:.12);
         b.jog=0;
       }
+      if(refillInterrupted)b.refillInterrupted=true;
       if(final){b.stagger=0;b.staggerDuration=0;}
       // Snapshots are scalar values, not references to changing actors. This
       // preserves intermediate feedback even across multiple updates/frame.
       const result=final?'tag':bullseye?'center':'mark';
-      const mark={result,amount,beforeHp,hp:b.hp,maxHp:b.maxHp,final,bullseye,bonus,region,segment,bibX,bibY,staggerDuration,
+      const mark={result,amount,beforeHp,hp:b.hp,maxHp:b.maxHp,final,bullseye,bonus,region,segment,bibX,bibY,staggerDuration,refillHit,refillInterrupted,
         index:b.index,shot:s.shots,time:s.time,until:s.time+1.15,paint:kit.paint,loadout:kit.id};
       b.lastMark=mark;
       emit('hit',x,y,z,b,mark);
@@ -557,7 +565,7 @@ export function createArena(level, index=0, opts={}) {
       b.chain=0;
       b.cooldown=big ? 1.18 : tournament ? 1.90-floor*.055+(b.index%4)*.16 : 2.55-floor*.09+(b.index%4)*.23;
       b.behavior=b.type==='scout'?'dock':'charge';
-      b.rest=b.recoveryDuration; b.recovery=0;
+      b.rest=b.recoveryDuration; b.recovery=0; b.refillInterrupted=false;
       if (b.type==='scout') { selectDock(b); b.dockDelay=b.dockStation ? .2 : 0; }
       if (b.type==='guard') { b.lane=b.x>b.homeX?-1:1; b.pauseAtMark=0; }
     }

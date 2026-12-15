@@ -137,9 +137,10 @@ export function createNameplates(THREE,root,camera){
       setFlag(s.el,'data-boss',a.boss);
       setFlag(s.el,'data-tag',active);
       setFlag(s.el,'data-stagger',a.stagger);
+      setFlag(s.el,'data-refill-stop',a.refill);
       if(s.tag.hidden===active)s.tag.hidden=!active;
       if(active){
-        const label=(a.mark?.amount>0?'−'+a.mark.amount+'  ':'')+(a.stagger?'硬直':'护盾');
+        const label=(a.mark?.amount>0?'−'+a.mark.amount+'  ':'')+(a.refill?'补彩中断':a.stagger?'硬直':'护盾');
         if(s.tag.textContent!==label)s.tag.textContent=label;
       }
       if(s.width!==pw){s.el.style.width=pw+'px';s.width=pw;}
@@ -195,7 +196,8 @@ export function createNameplates(THREE,root,camera){
       }
       const mark=b.lastMark&&state.time-b.lastMark.time<=.46?b.lastMark:null;
       const stagger=(b.stagger??0)>0;
-      candidates.push({slot,boss,focused,mark,stagger,hp:b.hp,maxHp:b.maxHp||b.hp,dist,x:(point.x+1)*w*.5,y:(1-point.y)*h*.5});
+      const refill=Boolean(mark?.refillInterrupted||(stagger&&b.refillInterrupted&&b.rest>0));
+      candidates.push({slot,boss,focused,mark,stagger,refill,hp:b.hp,maxHp:b.maxHp||b.hp,dist,x:(point.x+1)*w*.5,y:(1-point.y)*h*.5});
     }
     if(candidates.length){
       reserve(w,h,mobile,state);

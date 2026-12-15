@@ -43,3 +43,5 @@
 }
 .ar-nameplate[data-stagger] .ar-tag-state{background:#ffe06e}
 .ar-nameplate .ar-tag-state[hidden]{display:none}
+
+.ar-nameplate[data-refill-stop] .ar-tag-state{background:#ffcd68;color:#251431}

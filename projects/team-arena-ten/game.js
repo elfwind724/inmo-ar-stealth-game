@@ -229,13 +229,14 @@ function feedback(s){
     if(now>=impactUntil||!impact||kind==='miss'||['hit','bullseye','out'].includes(kind)||rank[kind]>=rank[impact.kind]){
       if(kind==='miss'){bullUntil=0;delete root.dataset.impact;currentPulse=0;}
       const hit=out||badge||mark;
-      impact={kind,id:++impactId,bonus:badge?.bonus??0,hp:hit?.hp,maxHp:hit?.maxHp,amount:hit?.amount};
+      impact={kind,id:++impactId,bonus:badge?.bonus??0,hp:hit?.hp,maxHp:hit?.maxHp,amount:hit?.amount,
+        refillInterrupted:s.events.some(e=>e.type==='hit'&&e.refillInterrupted)};
       if(kind!=='miss'&&now-cameraBeatAt>80){
         cameraBeatAt=now;
         cameraBeatSide*=-1;
         cameraBeatSize={hit:.0044,out:.0088,bullseye:.0068,hurt:.0082}[kind]??0;
       }
-      impactUntil=now+({miss:78,hurt:175,hit:225,out:420,bullseye:630}[kind]);
+      impactUntil=now+({miss:78,hurt:175,hit:impact.refillInterrupted?430:225,out:420,bullseye:630}[kind]);
     }
   }
   for(const e of s.events){

@@ -454,6 +454,8 @@ function soundKit(){
       case 'hit':case 'bullseye':playPaintHit(ac,bus,kit,{active,bullseye:type==='bullseye',gain:1.05});break;
       case 'buff':
         tone(659,784,.109,.062);tone(988,1175,.151,.055,'sine',.061);break;
+      case 'refillInterrupted':
+        tone(420,284,.095,.081,'triangle');tone(625,560,.091,.047,'sine',.042);break;
       case 'down':tone(587,783,.113,.104);tone(880,1175,.18,.12,'sine',.068);break;
       case 'warning':
         if(ac.currentTime<warningAt)break;
@@ -1143,7 +1145,9 @@ export function createFX(T,scene,camera){
       const r=b.radius??.58,phase=b.phase||1,t=state.time,flash=b.flash||0;
       s.main.position.set(b.x,0,b.z);
       // The centre is shared by the score bib and the simulation, including crouches.
-      const docking=b.behavior==='dock', recovering=!u&&(docking||b.behavior==='charge');
+      const docking=b.behavior==='dock', refilling=!u&&(docking||b.behavior==='charge');
+      const interrupted=refilling&&b.stagger>0&&b.refillInterrupted;
+      const recovering=refilling&&!interrupted;
       const progress=clamp(b.recovery||0,0,1),moving=b.behavior==='move';
       s.body.position.y=b.y??1.45;
       s.track.visible=s.recovery.visible=recovering&&b.hp>0;
@@ -1257,9 +1261,9 @@ export function createFX(T,scene,camera){
         if(actor.lastMark)actor.lastMark.scale.setScalar(actor.lastMark.userData.footprint);
         const mark=actor.marks[actor.markCursor++%actor.marks.length];
         const tone=FEEL[e.loadout||s.loadout]||FEEL.field;
-        actor.response=clamp(.79+tone.kick*.21,.91,1.11);
+        actor.response=clamp(.79+tone.kick*.21,.91,1.11)*(e.refillInterrupted?1.19:1);
         actor.brace=e.staggerDuration>0?e.staggerDuration*.74:
-          Math.max(.088,(e.bot?.stagger||0)*.72);
+          Math.max(e.refillHit?.12:.088,(e.bot?.stagger||0)*.72);
         const line=actor.garment.segments[e.segment];
         const limbHit=!!line&&e.region===line[7];
         const anchor=limbHit?actor.body:actor.bib;
@@ -1296,7 +1300,7 @@ export function createFX(T,scene,camera){
           actor.dir=limbHit?(e.segment<5?-1:1):Math.abs(mark.position.x)>.035?
             Math.sign(mark.position.x):actor.markCursor%2?1:-1;
         }
-        actor.lastMark=mark;actor.since=0;actor.strong=!!e.bullseye;
+        actor.lastMark=mark;actor.since=0;actor.strong=!!(e.bullseye||e.refillInterrupted);
         actor.stamp.material.color.setHex(e.bullseye?0x54fff1:(e.paint??mint));
       }
       if(e.type==='down'){actor.tagTime=1.28;actor.since=0;actor.strong=true;}
@@ -1306,6 +1310,7 @@ export function createFX(T,scene,camera){
       const {type,x,y,z,bot}=e;
       const kit=e.loadout||s.loadout||'field';
       audio.event(type==='hit'&&e.bullseye?'bullseye':type,kit,e.markCount>0);
+      if(type==='hit'&&e.refillInterrupted)audio.event('refillInterrupted',kit);
       if(type==='hurt')sleeveMarks[sleeveCursor++%sleeveMarks.length].visible=true;
       if(!Number.isFinite(x+y+z))continue;
       if(type==='pulse'){

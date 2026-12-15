@@ -294,7 +294,7 @@ function settingsPage(d){
     <label class="at-switch">轻微画面震动<input type="checkbox" role="switch" data-opt="cameraPulse" ${d.cameraPulse===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
     <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。<br>
-      <b>命中反馈</b>　彩弹打中队服会留下颜色，头顶同步扣盾。护目镜不计分。<br>
+      <b>命中反馈</b>　彩弹打中队服会留色、扣盾。对手每次补彩时首次被击中，会显示「补彩中断」。护目镜不计分。<br>
       <b>道具预览</b>　靠近先看名称和数值，再走一步就能拾取。<br>
       <b>彩弹器</b>　靠近后按 E 或点「拾取」换装。<br>
       <b>限时加成</b>　走近发光道具自动拾取，也可点「拿增益」或按 E。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
@@ -449,6 +449,7 @@ export function createUI(root, callbacks={}){
       delete overlay.dataset.hitKind;delete overlay.dataset.beat;lastPulse=null;
     }
     visible(hudEls.bull,kind==='bullseye'||(!kind&&!!d.bullseye));
+    if(!hudEls.bull.hidden)text(hudEls.bull.querySelector('span'),d.impact?.refillInterrupted?'胸牌正中 · 补彩中断':'胸牌正中');
     const label=Object.hasOwn(hitLabels,kind)?hitLabels[kind]:null;
     visible(callout,!!label&&hudEls.bull.hidden);
     if(label&&!callout.hidden){
@@ -456,7 +457,7 @@ export function createUI(root, callbacks={}){
       const detail=kind==='hit'&&Number.isFinite(m.hp)&&Number.isFinite(m.maxHp)?
         (Number.isFinite(m.amount)?'−'+m.amount+' 护盾 · ':'护盾 ')+Math.max(0,m.hp)+' / '+m.maxHp:
         kind==='out'&&m.bonus?'对手出局 · 胸牌 +' + m.bonus:label[1];
-      text(callLabel,label[0]);text(callDetail,detail);
+      text(callLabel,kind==='hit'&&m.refillInterrupted?'补彩中断':label[0]);text(callDetail,detail);
     }
     return kind;
   }

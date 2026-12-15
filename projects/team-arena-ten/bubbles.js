@@ -37,6 +37,8 @@ export function createBubbles(THREE,root,camera){
       if(bot.hp<=0){cache.delete(bot);continue;}
       let rec=cache.get(bot);
       if(!rec){rec={phase:1,behavior:'',wind:false,next:0,until:0,introduced:false};cache.set(bot,rec);}
+      // Do not leave a recharge line covering the interruption badge.
+      if(bot.refillInterrupted&&bot.stagger>0&&bot.rest>0){rec.until=0;rec.behavior=bot.behavior;continue;}
       const dist=Math.hypot(bot.x-state.x,bot.z-state.z);
       if(!bot.visible||dist>23)continue;
       vec.set(bot.x,bot.y+(bot.type==='boss'?1.27:.87),bot.z).project(camera);
