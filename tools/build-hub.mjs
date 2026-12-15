@@ -152,3 +152,4 @@ console.log(`Built the Yiage project hub and ${projects.length} independent proj
 
 // Unlisted prototype: a shareable route without adding a project-hub card.
 await buildStaticProject({id:'cart-no-flip',source:'projects/cart-no-flip'},path.join(publish,'cart-no-flip'));
+await buildStaticProject({id:'mortal-road',source:'projects/mortal-road'},path.join(publish,'mortal-road'));

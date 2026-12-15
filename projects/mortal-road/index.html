@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#121d18"><title>凡尘初行 · 七玄门幸存者</title><link rel="stylesheet" href="style.css"><script type="module" src="game.mjs"></script></head>
+<body><main id="game"><canvas id="canvas" aria-label="俯视幸存者战场"></canvas>
+<header class="hud" id="hud" hidden><div><span id="location"></span><h2 id="area"></h2></div><button id="notes" type="button">暂停</button><button id="mute" type="button" aria-label="切换声音">声 · 开</button></header>
+<section class="battle-bars" id="battle-bars" hidden>
+ <div class="ui-stat"><label for="hp">体力 <b id="hptext">100</b></label><progress id="hp" max="100" value="100"></progress></div>
+ <div class="ui-timer"><b id="timer">00:58</b><small id="phase">守住村口</small></div>
+ <div class="ui-stat"><label for="xp">历练 <b id="lvl">1 阶</b></label><progress id="xp" max="6" value="0"></progress></div>
+</section>
+<div id="boss" hidden><span id="bossname"></span><progress id="bossbar" aria-label="关主体力"></progress></div>
+<ul id="arsenal" hidden aria-label="本场武器"></ul>
+<div id="toast" aria-live="polite" hidden></div>
+<div class="mobile" id="controls" hidden><div id="stick" aria-label="移动摇杆"><div id="thumb"></div><span>移动</span></div><button id="act" type="button" hidden>闪避</button></div>
+<section class="title screen" id="title">
+<div class="cover"><p class="eyebrow">非官方同人 · 七玄门篇</p><h1>凡尘<br><em>初行</em></h1><p class="blurb">从山边小村打一条路。<br>法术还远，眼下只有木棍。</p>
+<button id="start" class="primary" type="button">从村口开打</button><p class="small">武器自动打。移动、捡历练、升级三选一。<br>撑到关主出场并击败，才开下一章。</p>
+<nav id="chapters" aria-label="六章选择"></nav></div></section>
+<section class="screen" id="intro" hidden><div class="cover chapter-card"><p class="eyebrow" id="introTag"></p><h2 id="introTitle"></h2><p class="blurb" id="introStory"></p><p id="introGoal" class="small"></p><button class="primary" id="go" type="button">开打</button></div></section>
+<section class="screen" id="choice" hidden><div class="cover choice-card">
+ <p class="eyebrow">武艺精进 <b id="pickLevel"></b></p><h2>三选一</h2><p class="small">战场停住了，选好再继续。</p><div id="options"></div></div></section>
+<section class="screen" id="result" hidden><div class="cover chapter-card"><p class="eyebrow" id="resultTag"></p><h2 id="resultTitle"></h2><p class="blurb" id="summary"></p><p class="small" id="nextText"></p><div class="end-btns"><button id="next" class="primary" type="button"></button><button id="home" class="minor" type="button">回到章节</button></div></div></section>
+<section class="screen" id="pause" hidden><div class="cover chapter-card"><p class="eyebrow">歇一歇</p><h2>战斗暂停</h2><p class="small">方向键 / WASD 或手机摇杆走位。炼骨崖起，空格或右下按钮闪避。</p><button id="resume" class="primary" type="button">继续</button><button id="leave" class="minor" type="button">退出这局</button></div></section>
+</main></body></html>
