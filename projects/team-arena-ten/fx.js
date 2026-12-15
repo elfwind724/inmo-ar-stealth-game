@@ -730,6 +730,75 @@ export function createFX(T,scene,camera){
     flecks.count=count;flecks.visible=count>0;
     if(count){flecks.instanceMatrix.needsUpdate=true;flecks.instanceColor.needsUpdate=true;}
   }
+  // These are graphic timing curves, not part of simulation or score.
+  // From first press to rest, both hands and the display use the same pose.
+  const style={
+    field:    {duration:.145,lift:.052,side:-.005,depth:.012,roll:-.023,echo:.16,travel:.114,arc:.062,bend:0,r:.058,trail:2},
+    sidearm:  {duration:.118,lift:.071,side:.013,depth:.014,roll:.097,echo:.22,travel:.104,arc:.092,bend:.074,r:.053,trail:1},
+    scatter:  {duration:.258,lift:.082,side:-.016,depth:.018,roll:-.083,echo:.29,travel:.132,arc:.105,bend:0,r:.049,trail:1},
+    stream:   {duration:.089,lift:.031,side:.009,depth:.009,roll:.064,echo:.087,travel:.097,arc:.041,bend:.093,r:.042,trail:3},
+    precision:{duration:.36,lift:.074,side:.002,depth:.018,roll:.016,echo:.11,travel:.093,arc:.013,bend:0,r:.062,trail:4}
+  };
+  // One bounded draw: glossy pigment beads, white catchlight and a few
+  // smaller trailing droplets. No full-length player-to-bib line.
+  const airborne=Array.from({length:28},()=>({life:0,from:new T.Vector3(),to:new T.Vector3(),
+    right:new T.Vector3(),up:new T.Vector3(),forward:new T.Vector3()}));
+  const balls=own(new T.InstancedMesh(own(new T.SphereGeometry(1,10,7)),basic(white),airborne.length*6));
+  balls.name='TAG · flying paint beads';balls.frustumCulled=false;balls.visible=false;balls.count=0;
+  balls.setColorAt(0,hot.setHex(white));balls.instanceColor.setUsage(T.DynamicDrawUsage);
+  balls.instanceMatrix.setUsage(T.DynamicDrawUsage);origin.add(balls);
+  let ballIndex=0,contactCount=0,frame=0,lastKit=null,quiet=false;
+  function sendBead(from,to,id,tint,target,petal=-1){
+    const p=airborne[ballIndex++%airborne.length],look=style[id]||style.field;
+    p.from.copy(from);p.to.copy(to);p.id=id;p.look=look;p.color=tint;p.target=target;
+    p.right.set(1,0,0).applyQuaternion(camera.quaternion);
+    p.up.set(0,1,0).applyQuaternion(camera.quaternion);
+    p.forward.copy(to).sub(from);p.distance=p.forward.length();p.forward.normalize();
+    p.life=Math.max(.086,look.travel*clamp(.68+p.distance*.042,.75,1.36));
+    p.petal=petal;p.age=0;p.phase=contactCount*2.39996;
+    p.fresh=true;
+  }
+  function floatPaint(dt,reduced,mobile){
+    let n=0;
+    function place(pos,r,c){
+      dummy.position.copy(pos);dummy.scale.setScalar(r);dummy.updateMatrix();
+      balls.setMatrixAt(n,dummy.matrix);balls.setColorAt(n++,hot.setHex(c));
+    }
+    dummy.quaternion.identity();
+    for(const p of airborne){
+      if(!p.life)continue;
+      if(reduced){p.life=0;p.target=null;continue;}
+      // Present the first near-field bead even if the first animation frame
+      // lands late. The badge owns the arriving splash while its wearer moves.
+      p.age+=p.fresh?Math.min(.009,dt):dt;p.fresh=false;
+      if(p.target?.visible)p.target.getWorldPosition(p.to);
+      const time=clamp(p.age/p.life,0,1),f=time*(.33+.67*time),look=p.look,petal=p.petal>=0;
+      if(f>=1){
+        if(p.target?.visible){
+          spray(p.to.x,p.to.y,p.to.z,p.color,mobile?3:5);
+          wave(p.to.x,p.to.y,p.to.z,p.color,petal?.12:.21,.122);
+        }
+        p.life=0;p.target=null;continue;
+      }
+      const tails=petal?0:look.trail,dist=Math.min(1,p.distance*.48);
+      for(let i=0;i<=tails;i++){
+        const u=f-i*(p.id==='precision'?.085:.117);
+        if(u<0)break;
+        const arc=4*u*(1-u)*dist,spin=p.phase+u*TAU;
+        const x=petal?.108*Math.cos(p.petal*Math.PI*.25):p.id==='stream'?Math.cos(spin)*look.bend:look.bend;
+        const y=petal?.108*Math.sin(p.petal*Math.PI*.25):look.arc+(p.id==='stream'?Math.sin(spin)*look.bend:0);
+        v2.copy(p.from).lerp(p.to,u).addScaledVector(p.right,x*arc).addScaledVector(p.up,y*arc);
+        const r=look.r*(petal?.68:1)*clamp(.19+u*p.distance*.31,.18,1.64)*Math.pow(.59,i);
+        place(v2,r,p.color);
+        if(!i){
+          v2.addScaledVector(p.forward,-.77*r).addScaledVector(p.right,-.32*r).addScaledVector(p.up,.34*r);
+          place(v2,.245*r,white);
+        }
+      }
+    }
+    balls.count=n;balls.visible=n>0;
+    if(n){balls.instanceMatrix.needsUpdate=true;balls.instanceColor.needsUpdate=true;}
+  }
   const sparkCount=120,sparkState=Array.from({length:sparkCount},()=>({life:0}));
   const sparks=own(new T.InstancedMesh(own(new T.OctahedronGeometry(1)),basic(0xffffff),sparkCount));
   sparks.name='TAG · confetti';sparks.count=0;sparks.frustumCulled=false;sparks.visible=false;
@@ -783,11 +852,11 @@ export function createFX(T,scene,camera){
     sparks.count=count;sparks.visible=count>0;
     if(count){sparks.instanceMatrix.needsUpdate=true;sparks.instanceColor.needsUpdate=true;}
   }
-  const healthGeo=own(new T.BoxGeometry(1,.085,.035));
-  const healthBack=basic(ink),healthFront=basic(acid);
   let aim=0,pulse=0,tilt=0,walk=0,walkAmt=0,dead=false,disposed=false;
   function reset(s){
     aim=0;pulse=0;tilt=0;walk=0;walkAmt=0;dead=false;rig.visible=true;
+    for(const p of airborne){p.life=0;p.target=null;}
+    balls.visible=false;balls.count=0;ballIndex=0;contactCount=0;frame=0;lastKit=s.loadout;quiet=false;
     sleeveCursor=0;for(const mark of sleeveMarks)mark.visible=false;
     selectKit(s.loadout);
     for(const a of [...streaks,...ripples]){a.node.visible=false;a.life=0;}
@@ -796,21 +865,16 @@ export function createFX(T,scene,camera){
     for(const d of drops)d.ttl=0;
     for(const dot of inkSpecks)dot.age=1;
     flecks.visible=false;flecks.count=0;twist=0;
-    while(botPool.length<s.bots.length){
-      const slot=addBot();
-      slot.back=mesh(slot.body,healthGeo,healthBack);
-      slot.hp=mesh(slot.body,healthGeo,healthFront);
-      slot.back.position.set(0,.637,0);slot.back.scale.set(.53,.53,.5);
-    }
+    while(botPool.length<s.bots.length)addBot();
     for(let i=0;i<botPool.length;i++){
       const b=s.bots[i],slot=botPool[i];
       slot.main.visible=!!b&&b.hp>0;slot.focus.visible=false;
-      slot.lastWindup=0;slot.oldPhase=1;slot.cue.visible=slot.source.visible=slot.back.visible=slot.hp.visible=false;
+      slot.lastWindup=0;slot.oldPhase=1;slot.cue.visible=slot.source.visible=false;
       slot.track.visible=slot.recovery.visible=slot.dock.visible=false;
       slot.tagTime=0;slot.markCursor=0;slot.stride=0;slot.gait=0;slot.swing=null;slot.nextFoot=0;slot.heading=null;
       slot.since=10;slot.amount=0;slot.before=0;slot.strong=false;slot.dir=1;
       slot.bib.position.set(0,0,0);slot.bib.rotation.set(0,0,0);slot.stamp.visible=false;
-      slot.lastMark=null;
+      slot.lastMark=null;slot.paintedAt=-1;slot.arrival=-1;slot.response=1;
       for(const mark of slot.marks)mark.visible=false;
       if(!b)continue;
       const model=art.bots[b.type]||art.bots.scout;
@@ -841,14 +905,20 @@ export function createFX(T,scene,camera){
     // Only this player briefly holds the contact pose. Simulation, camera,
     // movement and input remain continuous, including rapid successive tags.
     const age=s.since, tagged=b.hp<=0, key=s.strong||tagged;
-    const hold=key?.043:.027, k=Math.max(0,age-hold), power=key?1:.66;
+    const hold=key?.034:.017, k=Math.max(0,age-hold), power=(key?1:.73)*s.response;
     const freeze=age<hold&&!reduced;
-    const f=clamp(k/.082,0,1), ease=f*f*(3-2*f),decay=Math.max(0,k-.082);
+    const f=clamp(k/.064,0,1), ease=f*f*(3-2*f),decay=Math.max(0,k-.064);
     const bounce=(s.before+(power-s.before)*ease)*Math.exp(-8.6*decay)*Math.cos(14*decay);
     s.amount=reduced||age>.64?0:bounce;
     const kick=s.amount, sway=kick*s.dir;
     const shuffle=reduced?0:Math.sin(Math.PI*clamp((k-.021)/.334,0,1))**2 * power;
     const life=clamp(age/(key?.304:.191),0,1);
+    // The new pigment spreads on the cloth, then dries to its permanent
+    // footprint. A subsequent mark never leaves the earlier one mid-animation.
+    if(s.lastMark&&age<.4){
+      const ink=reduced?1:1-.54*Math.exp(-23*age)*Math.cos(38*age);
+      s.lastMark.scale.setScalar(s.lastMark.userData.footprint*ink);
+    }
     s.stamp.visible=life<1;
     if(s.stamp.visible){
       const size=reduced?.63:(key?1.31:.95)*(.58+.53*(1-(1-life)**3));
@@ -863,7 +933,7 @@ export function createFX(T,scene,camera){
     const yaw=s.body.rotation.y,cy=Math.cos(yaw),sy=Math.sin(yaw);
     const speed=dt>0?d/dt:0,walking=speed>.035&&!tagged&&d<.95;
     const run=clamp((speed-1.15)/2.8,0,1);
-    const pace=(.32+.412*run)*s.size;
+    const pace=(.426+.306*run)*s.size;
     const vx=walking?dx/d:0,vz=walking?dz/d:0;
     const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
     if(s.heading===null||d>=.95){
@@ -907,11 +977,18 @@ export function createFX(T,scene,camera){
     }
     if(s.swing){
       const l=s.swing;
-      l.phase=Math.min(1,l.phase+(walking?Math.max(d/pace,dt/.355):dt/.154));
+      const planted=s.legs[l.side<0?1:0];
+      const extension=Math.hypot(planted.x-b.x,planted.z-b.z)/s.size;
+      const hurry=clamp((extension-.372)/.16,0,1);
+      // Finish the stride before the supporting knee is overextended.
+      l.phase=Math.min(1,l.phase+(walking?Math.max(d/pace,dt/.39)*(1+2.2*hurry):dt/.154));
       const u=l.phase,blend=u*u*(3-2*u);
       const lead=pace*(1.47-u);
-      l.x=l.startX+(l.homeX+vx*lead-l.startX)*blend;
-      l.z=l.startZ+(l.homeZ+vz*lead-l.startZ)*blend;
+      const tx=l.startX+(l.homeX+vx*lead-l.startX)*blend;
+      const tz=l.startZ+(l.homeZ+vz*lead-l.startZ)*blend;
+      // Cap sudden re-targets during an about-face; never move a planted sole.
+      const take=Math.min(1,dt*(5.6+1.57*speed)/Math.max(.00001,Math.hypot(tx-l.x,tz-l.z)));
+      l.x+=(tx-l.x)*take;l.z+=(tz-l.z)*take;
       l.angle=l.startAngle+wrap(l.toe-l.startAngle)*blend;
       s.stride=(l.side<0?0:Math.PI)+Math.PI*u;
       if(u>=1){s.nextFoot=l.side<0?1:0;s.swing=null;}
@@ -950,7 +1027,7 @@ export function createFX(T,scene,camera){
     const reach=tagged?(reduced?-2.03:rest+(-2.13-rest)*salute):rest-.214*kick;
     s.hoops.rotation.x+=(reach-s.hoops.rotation.x)*(reduced?1:1-Math.exp(-dt*17));
     s.hoops.rotation.z=tagged?-.055+(reduced?0:.097*salute*Math.sin(outAge*11)):stride*.069+.074*sway;
-    s.bib.position.set(.027*sway,-.014*Math.max(0,kick),-.047*kick);
+    s.bib.position.set(.034*sway,-.022*Math.max(0,kick),-.055*kick);
     s.bib.rotation.x=.105*crouch+(reduced?0:.03*s.gait)-.139*kick;
     s.bib.rotation.z=reduced?0:stride*.029-.087*sway;
     s.bib.rotation.y=.77*sn*s.gait*(1-windup)+(reduced?0:-.115*stride+.023*Math.sin(t*2.1+(b.index||0))+.125*sway);
@@ -987,11 +1064,6 @@ export function createFX(T,scene,camera){
         if(!reduced)confetti(b.x,b.y,b.z,16,2.8,[pink,gold,white]);
         s.oldPhase=phase;
       }
-      s.hp.visible=s.back.visible=!boss&&b.visible!==false&&b.hp<b.maxHp&&b.hp>0;
-      if(s.hp.visible){
-        const frac=clamp(b.hp/b.maxHp,0,1);
-        s.hp.scale.set(.49*frac,.34,.51);s.hp.position.set((frac-1)*.245,.637,.028);
-      }
       s.cue.visible=s.source.visible=s.focus.visible;
       if(s.focus.visible){
         s.focus.position.set(b.targetX??state.x,0,b.targetZ??state.z);
@@ -1012,8 +1084,14 @@ export function createFX(T,scene,camera){
     const target=(state.aim??input.aim)?1:0;
     aim=reduced?target:aim+(target-aim)*(1-Math.exp(-dt*15));
     const feel=FEEL[state.loadout]||FEEL.field;
-    pulse=Math.max(0,pulse-dt/clamp(feel.duration,.09,.236));
-    const follow=reduced?0:pulse*pulse*feel.kick;
+    const look=style[state.loadout]||style.field;
+    const phase=1-pulse,alt=state.loadout==='stream'&&contactCount%2?-1:1;
+    const settleWave=phase<.145?.71+Math.sin(phase*10.83)*.29:
+      Math.cos((phase-.145)*5.98)*Math.exp(-4.9*(phase-.145));
+    const echo=look.echo*Math.sin(phase*Math.PI*3)*Math.sin(phase*Math.PI);
+    const follow=reduced?0:(settleWave+echo)*Math.min(1,pulse*6);
+    const arc=follow*alt*(1-.38*aim);
+    pulse=Math.max(0,pulse-dt/look.duration);
     const moving=clamp((state.speed??Math.hypot(input.moveX||0,input.moveY||0)*5)/5.8,0,1);
     walkAmt+= (moving-walkAmt)*(1-Math.exp(-dt*10));walk+=dt*(5+moving*4);
     const ease=1-aim, motion=reduced?0:ease;
@@ -1027,11 +1105,11 @@ export function createFX(T,scene,camera){
     const sway=motion*.009*walkAmt;
     const settle=reduced?0:tilt;
     rig.position.set(
-      ((Math.min(1.94,camera.aspect)*.325*ease)*offset+sway*Math.sin(walk))*mini,
-      (-offset*(.438-.036*aim+.044*settle)+sway*Math.cos(walk*2))*mini,
-      -(depth-follow*.013)*mini
+      ((Math.min(1.94,camera.aspect)*.325*ease)*offset+sway*Math.sin(walk)+look.side*arc*factor)*mini,
+      (-offset*(.438-.036*aim+.044*settle)+sway*Math.cos(walk*2)+follow*.009*factor)*mini,
+      -(depth-follow*look.depth)*mini
     );
-    rig.rotation.set(.025-.058*aim-.12*settle+follow*.019,.036+ease*clamp(.181*camera.aspect,.118,.337),-.079*ease-.23*settle+follow*feel.twist*.47);
+    rig.rotation.set(.025-.058*aim-.12*settle+follow*look.lift,.036+ease*clamp(.181*camera.aspect,.118,.337),-.079*ease-.23*settle+arc*look.roll);
     rig.scale.setScalar(mini*factor);
     // Button press, energy wheel and forearm follow-through; the camera remains level.
     // Wrist, pads, and palms are bound to the same pose throughout the cycle.
@@ -1058,19 +1136,43 @@ export function createFX(T,scene,camera){
     if(botPool.length<s.bots.length)reset(s);
     const reduced=!!opts.reducedMotion;
     const moving=Number.isFinite(dt)?clamp(dt,0,.15):0;
-    if(s.events?.some(e=>e.type==='pulse'))pulse=1;
+    frame++;
+    if(s.loadout!==lastKit){pulse=0;lastKit=s.loadout;}
+    if(reduced&&!quiet){
+      for(const item of inkSpecks)item.age=1;
+      for(const item of drops)item.ttl=0;
+      for(const item of sparkState)item.life=0;
+      for(const item of ripples)item.node.visible=false;
+    }
+    quiet=reduced;
+    if(s.events?.some(e=>e.type==='pulse')){pulse=1;contactCount++;}
     view(moving,s,input,reduced);
     for(const e of s.events||[]){
       const actor=botPool[e.index??e.bot?.index??s.bots.indexOf(e.bot)];
       if(!actor)continue;
       if(e.type==='hit'){
+        if(actor.lastMark)actor.lastMark.scale.setScalar(actor.lastMark.userData.footprint);
         const mark=actor.marks[actor.markCursor++%actor.marks.length];
+        const tone=FEEL[e.loadout||s.loadout]||FEEL.field;
+        actor.response=clamp(.72+tone.kick*.28,.82,1.16);
+        actor.paintedAt=frame;
+        mark.userData.footprint=(e.bullseye?1.16:.86)*clamp(.84+.18*tone.spread,.9,1.16);
         mark.material.color.setHex(e.paint??0x42e1ff);mark.visible=true;
         if(!mark.userData.unmarked)mark.userData.unmarked=mark.position.clone();
         mark.position.copy(mark.userData.unmarked);
         if(e.bullseye){mark.position.x=(actor.markCursor%3-1)*.025;mark.position.y=-.052;}
+        else {
+          const wearer=e.bot||s.bots[e.index];
+          if(wearer&&Number.isFinite(e.x+e.y+e.z)){
+            const yaw=Math.atan2(s.x-wearer.x,s.z-wearer.z);
+            const side=((e.x-wearer.x)*Math.cos(yaw)-(e.z-wearer.z)*Math.sin(yaw))/actor.size;
+            mark.position.x=clamp(.8*side+.2*mark.position.x,-.118,.118);
+            mark.position.y=clamp(.74*(e.y-wearer.y)/actor.size+.26*mark.position.y,-.174,.042);
+          }
+        }
+        actor.stamp.position.set(mark.position.x,mark.position.y,.201);
         actor.lastMark=mark;actor.since=0;actor.before=Math.max(.17,actor.amount*.71);actor.strong=!!e.bullseye;
-        actor.dir=actor.markCursor%2?1:-1;
+        actor.dir=Math.abs(mark.position.x)>.035?Math.sign(mark.position.x):actor.markCursor%2?1:-1;
         actor.stamp.material.color.setHex(e.bullseye?0x54fff1:(e.paint??mint));
       }
       if(e.type==='down'){actor.tagTime=1.28;actor.since=0;actor.strong=true;}
@@ -1085,20 +1187,28 @@ export function createFX(T,scene,camera){
       if(type==='pulse'){
         rig.localToWorld(v0.set(0,.014,glow.position.z));v1.set(x,y,z);
         const tint=e.paint??s.paint??mint;
-        beam(v0,v1,tint,kit==='precision'?.005:kit==='stream'?.006:.008,reduced?.065:kit==='precision'?.134:.091);
-        if(!reduced)motif(v0,v1,kit,tint);
-        if(e.splashes&&!reduced)for(const dot of e.splashes){
-          if(!Number.isFinite(dot.x+dot.y+dot.z))continue;
-          beam(v0,v1.set(dot.x,dot.y,dot.z),e.paint??mint,.0046,.084);
-          confetti(dot.x,dot.y,dot.z,3,.77,[e.paint??mint,white]);
+        if(!reduced){
+          const tagged=botPool[e.index??bot?.index];
+          const target=tagged?.paintedAt===frame?tagged.lastMark:null;
+          if(target)tagged.arrival=frame;
+          sendBead(v0,v1,kit,tint,target);
+          motif(v0,v1,kit,tint);
+          let petal=0;
+          for(const dot of e.splashes||[]){
+            if(!Number.isFinite(dot.x+dot.y+dot.z))continue;
+            const spot=botPool[dot.index];
+            // One arrival bloom per confirmed player; other petals keep their pattern.
+            const extra=spot?.paintedAt===frame&&spot.arrival!==frame;
+            if(extra)spot.arrival=frame;
+            sendBead(v0,v1.set(dot.x,dot.y,dot.z),kit,tint,extra?spot.lastMark:null,petal++);
+          }
         }
-        if(!bot&&!reduced)wave(x,y,z,blue,.26,.14);
       }else if(type==='hit'){
         const a=botPool[e.index??bot?.index],p=a?.lastMark?.getWorldPosition(v1)??v1.set(x,y,z);
         const col=e.paint??mint;
-        wave(p.x,p.y,p.z,e.bullseye?0xc6ff52:col,e.bullseye?.39:.246,.173);
+        if(!reduced)wave(p.x,p.y,p.z,e.bullseye?0xc6ff52:col,e.bullseye?.39:.246,.173);
         if(e.bullseye&&!reduced)wave(p.x,p.y,p.z,0x60fff9,.24,.238);
-        if(!reduced)spray(p.x,p.y,p.z,col,opts.mobile?4:7);
+        if(!reduced)spray(p.x,p.y,p.z,col,opts.mobile?3:4);
         if(!reduced)confetti(p.x,p.y,p.z,opts.mobile?12:20,1.32,e.bullseye?[0x65fff7,0xbcff32,white,col]:[col,mint,white,acid]);
       }else if(type==='down'){
         wave(x,.056,z,acid,bot?.type==='boss'?1.28:.72,.37,true);
@@ -1115,7 +1225,7 @@ export function createFX(T,scene,camera){
     if(s.dead&&!dead)audio.event('failure');
     dead=!!s.dead;
     if(!dead)audio.score(!!s.cleared,s.bots.some(b=>b.type==='boss'&&b.hp>0));
-    advanceParticles(moving);inkMotion(moving);
+    floatPaint(moving,reduced,opts.mobile);advanceParticles(moving);inkMotion(moving);
   }
   function dispose(){
     if(disposed)return;disposed=true;

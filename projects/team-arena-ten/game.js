@@ -8,10 +8,12 @@ import {createUI} from './ui.js';
 import {createFX} from './fx.js';
 import {createBubbles} from './bubbles.js';
 import {createLoot} from './loot.js';
+import {createNameplates} from './nameplates.js';
+import {createHaptics} from './haptics.js';
 
 const root=document.querySelector('#app'),canvas=document.querySelector('#game'),boot=document.querySelector('#boot');
 const KEY='team-arena-ten.v1';
-const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true, loadout:'field', dropSeed:0});
+const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true, loadout:'field', dropSeed:0, haptics:true, cameraPulse:true});
 let storageOK=true;
 function load(){
   try{
@@ -25,6 +27,8 @@ function load(){
       if(LOADOUTS.some(item=>item.id===saved.loadout))d.loadout=saved.loadout;
       if(Number.isInteger(saved.dropSeed))d.dropSeed=saved.dropSeed;
       if(typeof saved.reducedMotion==='boolean')d.reducedMotion=saved.reducedMotion;
+      if(typeof saved.haptics==='boolean')d.haptics=saved.haptics;
+      if(typeof saved.cameraPulse==='boolean')d.cameraPulse=saved.cameraPulse;
     }
     return d;
   }catch{return emptyRun();}
@@ -35,12 +39,14 @@ let mode='title',arena=null,world=null,fx=null,renderer=null,floor=0,lastFrame=0
 let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false,bullUntil=0;
 let contextLost=false,needsFrame=true;
 let arrival=null,arrivalUntil=0,impact=null,impactUntil=0,impactId=0;
+let cameraBeatAt=-Infinity,cameraBeatSize=0,cameraBeatSide=1;
 const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70,team:true,loadout:save.loadout};
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const bubbles=createBubbles(THREE,root,camera);
 const loot=createLoot(THREE,scene,LOADOUTS);
+const names=createNameplates(THREE,root,camera), hap=createHaptics(window);
 const ui=createUI(root,{start,resume,retry,title,settings,equip});
 const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
 boot?.remove();
@@ -56,6 +62,9 @@ function settings(changes){
   if(Number.isFinite(changes?.sensitivity))opts.sensitivity=save.sensitivity=Math.max(.35,Math.min(2,changes.sensitivity));
   if(typeof changes?.reducedMotion==='boolean')save.reducedMotion=changes.reducedMotion;
   if(typeof changes?.sound==='boolean'){save.sound=changes.sound;fx?.soundOn(save.sound);if(save.sound)fx?.unlock();}
+  if(typeof changes?.haptics==='boolean'){save.haptics=changes.haptics;if(!save.haptics)hap.stop();}
+  if(typeof changes?.cameraPulse==='boolean')save.cameraPulse=changes.cameraPulse;
+  if(save.reducedMotion)hap.stop();
   persist();
 }
 function boot3D(){
@@ -108,7 +117,7 @@ function snapshot(extra={}){
     bossHp:boss?.hp??0,bossMaxHp:boss?.maxHp??0,bossPhase:boss?.phase??0,bearing,threat,targetBearing,targetDistance,
     mobile:isTouch(),time:mode==='victory'?runStart+(s?.time??0):(s?.time??0),elapsed:runStart+(s?.time??0),
     checkpoint:save.checkpoint,best:save.best,feedback:now<feedbackUntil?lastFeedback:'',
-    sensitivity:save.sensitivity,reducedMotion:save.reducedMotion,sound:save.sound,
+    sensitivity:save.sensitivity,reducedMotion:save.reducedMotion,sound:save.sound,haptics:save.haptics,hapticSupported:hap.supported,cameraPulse:save.cameraPulse,
     totalShots:save.shots+(s?.shots??0),totalHits:save.hits+(s?.hits??0),
     onTarget:Boolean(s?.onTarget),combo:s?.combo??0,storageOK,...extra
   };
@@ -116,7 +125,7 @@ function snapshot(extra={}){
 function setMode(nextMode,error){
   mode=nextMode;
   root.dataset.gameMode=nextMode;needsFrame=true;
-  if(nextMode!=='playing'){input.reset();input.unlock();}
+  if(nextMode!=='playing'){input.reset();input.unlock();names.clear();hap.stop();}
   ui.show(nextMode,snapshot(error?{error,feedback:error}:undefined));
 }
 function entry(f,seamless=false){
@@ -125,7 +134,7 @@ function entry(f,seamless=false){
   if(world)world();
   world=buildWorld(THREE,scene,LEVELS[floor],floor);
   worldCleared=false;
-  bubbles.reset();loot.reset();bullUntil=0;impact=null;impactUntil=0;
+  bubbles.reset();loot.reset();names.reset(floor);bullUntil=0;impact=null;impactUntil=0;cameraBeatAt=-Infinity;
   if(seamless){
     input.floorBoundary?.();
     arrival={floor:floor+1,name:LEVELS[floor].name,brief:LEVELS[floor].brief};
@@ -173,8 +182,13 @@ function transition(){
 }
 function cameraPose(s,dt){
   camera.position.set(s.x,1.65,s.z);
-  camera.rotation.set(s.pitch,s.yaw,0,'YXZ');
-  // Keep the horizon level. Aim is a gentle optical crop, not a camera lurch.
+  // A small local-axis roll gives paint confirmation a tactile visual beat
+  // without changing the centre ray, player heading, or simulation.
+  const age=(performance.now()-cameraBeatAt)/1000;
+  const roll=save.cameraPulse&&!save.reducedMotion&&age>=0&&age<.185&&!(s.aim&&opts.mobile)?
+    cameraBeatSide*cameraBeatSize*Math.sin(age*30)*Math.exp(-age*21):0;
+  camera.rotation.set(s.pitch,s.yaw,roll,'YXZ');
+  // Aim itself is a gentle optical crop, not a camera lurch.
   const medium=70,focus=Math.max(opts.mobile?43:36,s.aimFov??52),target=s.aim?focus:medium;
   const base=camera.aspect<1?target+5:target;
   const desired=save.reducedMotion?base:THREE.MathUtils.lerp(camera.fov,base,1-Math.exp(-dt*13));
@@ -184,21 +198,32 @@ function cameraPose(s,dt){
 function feedback(s){
   const now=performance.now();
   const badge=s.events.find(e=>e.type==='hit'&&e.bullseye);
-  const kind=badge?'bullseye':s.events.some(e=>e.type==='down')?'out':
-    s.events.some(e=>e.type==='hit')?'hit':s.events.some(e=>e.type==='hurt')?'hurt':
+  const out=s.events.find(e=>e.type==='down');
+  const mark=s.events.find(e=>e.type==='hit');
+  const kind=out?'out':badge?'bullseye':
+    mark?'hit':s.events.some(e=>e.type==='hurt')?'hurt':
     s.events.some(e=>e.type==='pulse')?'miss':null;
   if(kind){
-    const rank={miss:0,hurt:1,hit:2,out:3,bullseye:4};
-    if(now>=impactUntil||!impact||rank[kind]>=rank[impact.kind]){
-      impact={kind,id:++impactId,bonus:badge?.bonus??0};
+    if(kind!=='miss')hap.play(kind,{enabled:save.haptics,reducedMotion:save.reducedMotion,mobile:isTouch()});
+    const rank={miss:0,hurt:1,hit:2,bullseye:3,out:4};
+    // A new confirmed player tag always supersedes an older round's toast.
+    if(now>=impactUntil||!impact||['hit','bullseye','out'].includes(kind)||rank[kind]>=rank[impact.kind]){
+      const hit=out||badge||mark;
+      impact={kind,id:++impactId,bonus:badge?.bonus??0,hp:hit?.hp,maxHp:hit?.maxHp,amount:hit?.amount};
+      if(kind!=='miss'&&now-cameraBeatAt>80){
+        cameraBeatAt=now;
+        cameraBeatSide*=-1;
+        cameraBeatSize={hit:.0044,out:.0088,bullseye:.0068,hurt:.0082}[kind]??0;
+      }
       impactUntil=now+({miss:78,hurt:175,hit:155,out:360,bullseye:630}[kind]);
     }
   }
   for(const e of s.events){
     const p=e.type;
-    if(e.bullseye){bullUntil=now+760;}
+    if(e.bullseye&&!out){bullUntil=now+760;}
+    if(out)bullUntil=0;
     if(p==='pickup'&&LOADOUTS.some(k=>k.id===e.kit)){opts.loadout=save.loadout=e.kit;persist();}
-    const msg=p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':'';
+    const msg=p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):p==='down'&&e.bullseye?'对手出局 · 胸牌 ＋'+(e.bonus??35):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':p==='miss'&&e.reason==='screen'?'隔断挡住彩弹':'';
     if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:p==='pickup'?1700:680);}
     // These data flags only drive CSS game feedback and never intercept input.
     if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;
@@ -224,14 +249,15 @@ function loop(t){
     opts.mobile=isTouch();
     arena.step(dt,moves);
     const s=arena.state;
-    cameraPose(s,dt);
     feedback(s);
+    cameraPose(s,dt);
     if(currentPulse&&t>=currentPulse){delete root.dataset.impact;currentPulse=0;}
     if(s.cleared!==worldCleared){worldCleared=s.cleared;world?.setUnlocked?.(worldCleared);}
     world?.update?.(s.time,save.reducedMotion);
     fx.update(dt,s,moves,{reducedMotion:save.reducedMotion,mobile:opts.mobile});
     loot.update(s,save.reducedMotion);
     bubbles.update(s,{mobile:opts.mobile});
+    names.update(s,{mobile:opts.mobile,reducedMotion:save.reducedMotion,level:LEVELS[floor]});
     if(s.dead){setMode('failed');}
     else if(s.events.some(e=>e.type==='exit'))transition();
     if(mode==='playing')ui.update(snapshot());

@@ -600,3 +600,5 @@
 }
 @media(max-height:310px){.at-hud .at-arrival{display:none}}
 .at-hud .at-arrival[hidden],.at-hud .at-callout[hidden],.at-hud .at-bull[hidden]{display:none!important}
+.at-haptic-help{display:block;color:#cad9f2;font-size:.77rem;margin-top:.35rem;line-height:1.6;opacity:.84}
+.at-stage,.at-aim-layer,.at-feedback,.at-bull,.at-callout,.at-loot-prompt{z-index:8}

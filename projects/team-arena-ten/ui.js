@@ -260,6 +260,9 @@ function settingsPage(d){
     </section>
     <label class="at-slide">转向灵敏度<input type="range" min="0.35" max="2" step="0.05" data-opt="sensitivity" value="${clamp(d.sensitivity??1,.35,2)}"><output>${Math.round(100*clamp(d.sensitivity??1,.35,2))}%</output></label>
     <label class="at-switch">游戏声音<input type="checkbox" role="switch" data-opt="sound" ${d.sound===false?'':'checked'}><i></i></label>
+    <label class="at-switch">触感反馈<input type="checkbox" role="switch" data-opt="haptics" ${d.haptics===false?'':'checked'}><i></i></label>
+    <small class="at-haptic-help">${d.hapticSupported?'支持的触屏设备在命中和出局时短振。':'此浏览器未开放振动，仍显示命中提示。'} 减少动态效果会关闭硬件振动。</small>
+    <label class="at-switch">轻微画面震动<input type="checkbox" role="switch" data-opt="cameraPulse" ${d.cameraPulse===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
     <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。近处装备卡可按 E 或点「拾取」换装。脚下出现彩圈时，及时移开。</p>
   </div>`;
@@ -341,7 +344,7 @@ export function createUI(root, callbacks={}){
   const callout=q('.at-callout'), callLabel=q('.at-callout b'), callDetail=q('.at-callout span');
   const hitLabels={hit:['HIT',''],out:['OUT','对手出局'],hurt:['','队服染色']};
   let lastPulse=null, alternate=false;
-  let state={sensitivity:1, reducedMotion:false, sound:true}, mode='', sub='', dead=false;
+  let state={sensitivity:1, reducedMotion:false, sound:true, haptics:true, cameraPulse:true}, mode='', sub='', dead=false;
   // The frame snapshot owns all timeouts. A new impact id restarts the tick
   // without forcing layout or allocating any new nodes below the HUD.
   function impactCue(d){
@@ -356,10 +359,16 @@ export function createUI(root, callbacks={}){
     } else if(overlay.hasAttribute('data-hit-kind')){
       delete overlay.dataset.hitKind;delete overlay.dataset.beat;lastPulse=null;
     }
-    visible(hudEls.bull,kind==='bullseye'||!!d.bullseye);
+    visible(hudEls.bull,kind==='bullseye'||(!kind&&!!d.bullseye));
     const label=Object.hasOwn(hitLabels,kind)?hitLabels[kind]:null;
     visible(callout,!!label&&hudEls.bull.hidden);
-    if(label&&!callout.hidden){text(callLabel,label[0]);text(callDetail,label[1]);}
+    if(label&&!callout.hidden){
+      const m=d.impact||{};
+      const detail=kind==='hit'&&Number.isFinite(m.hp)&&Number.isFinite(m.maxHp)?
+        '护盾 '+Math.max(0,m.hp)+' / '+m.maxHp:
+        kind==='out'&&m.bonus?'对手出局 · 胸牌 +' + m.bonus:label[1];
+      text(callLabel,label[0]);text(callDetail,detail);
+    }
     return kind;
   }
   function arrivalCue(d,hide){
@@ -454,10 +463,11 @@ export function createUI(root, callbacks={}){
       const cue=d.floor===10?'领取奖励':'使用电梯';
       text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往电梯':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
     }
-    const opening=d.floor===1&&d.time<6&&!cleared&&!danger&&!msg&&!pickup&&!kind;
+    const opening=d.floor===1&&d.time<10&&!cleared&&!danger&&!msg&&!pickup&&!kind;
     visible(e.hint,opening);
     if(opening){
       const auto=kit==='stream'||kit==='field';
+      if(d.time>6){text(e.hint,'看胸牌上方的护盾条 · 出局会掉装备卡');return;}
       text(e.hint,mobile?(auto?'左侧移动 · 按住连发键滑动转向':'左侧移动 · 右侧转向 · 点按发射'):(auto?'WASD 移动 · 左键连发 · 按住右键精瞄':'WASD 移动 · 左键点发 · 按住右键精瞄'));
     }
   }
@@ -499,11 +509,11 @@ export function createUI(root, callbacks={}){
     if(opt==='sensitivity'){
       state.sensitivity=clamp(node.value,.35,2);
       text(panel.querySelector('output'),Math.round(state.sensitivity*100)+'%');
-    } else if(opt==='sound'||opt==='reducedMotion'){
+    } else if(opt==='sound'||opt==='reducedMotion'||opt==='haptics'||opt==='cameraPulse'){
       state[opt]=node.checked;
       flag(wrap,'data-reduced',state.reducedMotion);
     } else return;
-    callbacks.settings?.({sensitivity:state.sensitivity,reducedMotion:!!state.reducedMotion,sound:state.sound!==false});
+    callbacks.settings?.({sensitivity:state.sensitivity,reducedMotion:!!state.reducedMotion,sound:state.sound!==false,haptics:state.haptics!==false,cameraPulse:state.cameraPulse!==false});
   }
   function key(ev){
     if(dead||mode==='playing'||!sub||ev.key!=='Escape')return;

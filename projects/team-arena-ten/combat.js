@@ -66,23 +66,28 @@ export function createArena(level, index=0, opts={}) {
   let streamDots=0;
   let kit=kitFor(opts.loadout) || kitFor('field');
   const floor = clamp(number(index),0,9);
+  // A full team on the opening court gets a welcome beat. This is not a
+  // forced tutorial: controls and scoring are live immediately.
+  const opening=Boolean(opts.team && floor===0 && level.bots.length>=4);
   const [x0,x1,z0,z1]=level.bounds;
   const columns=level.blocks.map(([x,z,w,d,h])=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h}));
   const [exitX,exitZ]=level.exit;
   const bots = level.bots.map(([x,z,type], i)=>{
     const spec=TYPES[type] || TYPES.scout;
     const baseY=opts.team ? (BIB_HEIGHT[type] ?? spec.y) : spec.y;
+    const capacity=opening ? Math.max(spec.hp, i===0 ? 5 : spec.hp+1) : spec.hp;
     return {
       x,z,type,index:i,y:baseY,baseY,radius:spec.radius,homeX:x,homeZ:z,
-      hp:spec.hp,maxHp:spec.hp,windup:0,phase:1,visible:false,
+      hp:capacity,maxHp:capacity,windup:0,phase:1,visible:false,
+      lastMark:null,
       zoneRadius:spec.zone,flash:0,targetX:x,targetZ:z,
-      cooldown:1.2 + (i*1.141%2.25), duration:1.25,
+      cooldown:(opening?3.05:1.2) + (i*1.141%2.25), duration:1.25,
       chain:0, seen:false, signal:0,
       jog:0, lap:0, runTime:0, station:0, inView:false,
       scale:(COURSE[type]||COURSE.scout).size,
       behavior:opts.team || spec.motion ? 'move' : 'ready', recovery:0, rest:0,
       recoveryDuration:type==='scout'?1.35:type==='sentry'?1.6:type==='guard'?1.25:.68,
-      lane:i%2 ? -1 : 1, pauseAtMark:0
+      lane:i%2 ? -1 : 1, pauseAtMark:opening&&i===0?1.9:0
     };
   });
   const s={
@@ -92,16 +97,17 @@ export function createArena(level, index=0, opts={}) {
     bots, remaining:bots.length, cleared:bots.length===0, dead:false, time:0, aim:false,
     drops:[], pickup:null, events:[], distanceToExit:Infinity, atExit:false, exited:false,
     shots:0, hits:0, score:0, bullseyes:0, combo:0, maxCombo:0, comboLeft:0, invulnerable:0,
-    speed:0, onTarget:false, targetIndex:-1
+    speed:0, onTarget:false, targetIndex:-1, lastMark:null, lastResult:null
   };
   const emit=(type,x,y,z,bot,other)=>{
-    const event={type,x,y,z};
-    if (type==='pulse'||type==='hit'||type==='down'||type==='charge') {
+    const event={type,x,y,z,time:s.time};
+    if (type==='pulse'||type==='hit'||type==='down'||type==='charge'||type==='miss') {
       event.loadout=kit.id; event.paint=kit.paint;
     }
     if (bot) { event.bot=bot; event.index=bot.index; }
     if (other) Object.assign(event,other);
     s.events.push(event);
+    return event;
   };
   const updateExit=()=>{
     s.distanceToExit=Math.hypot(exitX-s.x,exitZ-s.z);
@@ -173,29 +179,36 @@ export function createArena(level, index=0, opts={}) {
   function trace(turn=0, tilt=0, assist=true) {
     const pitch=clamp(s.pitch+tilt,-1.56,1.56), yaw=s.yaw+turn;
     const cp=Math.cos(pitch), dx=-Math.sin(yaw)*cp, dy=Math.sin(pitch), dz=-Math.cos(yaw)*cp;
-    let stop=kit.reach;
+    let stop=90;
     if (dx>1e-9) stop=Math.min(stop,(x1-s.x)/dx);
     if (dx< -1e-9) stop=Math.min(stop,(x0-s.x)/dx);
     if (dz>1e-9) stop=Math.min(stop,(z1-s.z)/dz);
     if (dz< -1e-9) stop=Math.min(stop,(z0-s.z)/dz);
     if (dy< -1e-9) stop=Math.min(stop,-EYE/dy);
     if (dy>1e-9) stop=Math.min(stop,((level.ceiling || 7)-EYE)/dy);
+    const courtEnd=stop;
     for (const c of columns) stop=entry(c,s.x,EYE,s.z,dx,dy,dz,stop);
+    const surface=stop;
+    stop=Math.min(kit.reach,stop);
     if (opts.team) {
       // Score the front of the team's padded shirt, not its surrounding
       // movement radius. The protected head area is never a scoring surface.
-      let nearest=stop, mark=null, assisted=null, best=Infinity;
+      let nearest=stop, mark=null, assisted=null, best=Infinity, distant=false;
       for(const b of bots){
         if(b.hp<=0)continue;
         const vx=b.x-s.x,vz=b.z-s.z,d=Math.hypot(vx,vz);
         const f=(vx*dx+vz*dz)/d;
         if(f<=0)continue;
         const t=(d-.15*b.scale)/f;
-        if(t<=0||t>=nearest)continue;
+        if(t<=0||t>=surface)continue;
         const side=(vx*dz-vz*dx)*t/(d*b.scale);
         const h=(EYE+dy*t-b.y)/b.scale;
         if(h>.165 || h<-.49)continue;
         const width=h<-.29 ? .235 : .305;
+        if(t>=nearest){
+          if(t>=kit.reach && Math.abs(side)<=width)distant=true;
+          continue;
+        }
         const point={bot:b,x:s.x+t*dx,y:EYE+t*dy,z:s.z+t*dz,bullseye:false};
         if(Math.abs(side)<=width){
           point.bullseye=sq(side/.124)+sq((h+.06)/.114)<=1;
@@ -208,7 +221,8 @@ export function createArena(level, index=0, opts={}) {
           }
         }
       }
-      return mark||assisted||{bot:null,x:s.x+dx*stop,y:EYE+dy*stop,z:s.z+dz*stop};
+      const reason=distant?'range':(surface<courtEnd && surface<=kit.reach?'screen':'open');
+      return mark||assisted||{bot:null,x:s.x+dx*stop,y:EYE+dy*stop,z:s.z+dz*stop,reason};
     }
     let target=null, nearest=stop, helped=null, helpError=Infinity;
     for (const bot of bots) {
@@ -268,21 +282,43 @@ export function createArena(level, index=0, opts={}) {
       s.pickup=card;best=d;
     }
   }
-  function colorMark({x,y,z,bot:b,bullseye=false},ink) {
+  function colorMark({x,y,z,bot:b,bullseye=false},ink,shot) {
     if (b && b.hp>0) {
-      const amount=Math.min(ink,b.hp);
+      const beforeHp=b.hp,amount=Math.min(ink,beforeHp);
       b.hp-=amount; b.flash=1; b.seen=true;
-      const bonus=bullseye?35:0;
-      if(bullseye) { s.bullseyes++; s.score+=bonus; }
-      emit('hit',x,y,z,b,{amount,bullseye,bonus});
+      // A many-petal flower can colour several jerseys, but only one centre
+      // award is possible. It never changes the remaining number of marks.
+      bullseye=Boolean(bullseye && !shot.bullseye);
+      const bonus=bullseye?35:0,final=b.hp===0;
+      if(bullseye) { s.bullseyes++; s.score+=bonus; shot.bullseye=true; }
+      if(opening && !final)b.pauseAtMark=Math.max(b.pauseAtMark,.19);
+      // Snapshots are scalar values, not references to changing actors. This
+      // preserves intermediate feedback even across multiple updates/frame.
+      const result=final?'tag':bullseye?'center':'mark';
+      const mark={result,amount,beforeHp,hp:b.hp,maxHp:b.maxHp,final,bullseye,bonus,
+        index:b.index,shot:s.shots,time:s.time,until:s.time+1.15,paint:kit.paint,loadout:kit.id};
+      b.lastMark=mark;
+      emit('hit',x,y,z,b,mark);
+      shot.markCount++; shot.amount+=amount;
+      if(final)shot.tagCount++;
+      if(!shot.best || (final && !shot.best.final) ||
+          (final===shot.best.final && bullseye && !shot.best.bullseye))shot.best=mark;
       if (b.hp===0) {
         b.windup=0; b.signal=0; b.visible=false;
-        s.remaining--; awardCard(b);
+        s.remaining--;
+        // Reserve the one card on this play for a departing captain when
+        // present. Multiple overlapping paint petals cannot multiply a drop.
+        let dropId=null;
+        if(!shot.drop && (!shot.captain || b.type==='boss')){
+          const n=s.drops.length;
+          awardCard(b);
+          if(s.drops.length>n)dropId=shot.drop=s.drops[n].id;
+        }
         s.combo++; s.maxCombo=Math.max(s.combo,s.maxCombo); s.comboLeft=3.6;
         const points=(TYPES[b.type] || TYPES.scout).value+25*Math.min(8,s.combo-1);
         s.score+=points;
         s.health=Math.min(s.maxHealth,s.health+4);
-        emit('down',b.x,b.y,b.z,b,{points});
+        emit('down',b.x,b.y,b.z,b,{...mark,points,dropId});
         if (!s.remaining) {
           s.cleared=true; s.charging=0; s.aim=false;
           emit('clear',exitX,.1,exitZ);
@@ -323,15 +359,22 @@ export function createArena(level, index=0, opts={}) {
         splashes.push({x:m.x,y:m.y,z:m.z,index:m.bot?.index ?? -1});
       }
     }
-    emit('pulse',main.x,main.y,main.z,main.bot,{splashes});
-    const tagged=new Set();
-    for(const m of marks) {
-      if(!m.bot || tagged.has(m.bot)) continue;
-      tagged.add(m.bot);
-      colorMark(m,m===main ? kit.ink : 2);
-    }
+    const shot=emit('pulse',main.x,main.y,main.z,main.bot,{splashes,shot:s.shots,
+      result:'miss',markCount:0,tagCount:0,amount:0,bullseye:false,drop:null});
+    const distinct=new Map();
+    for(const m of marks)if(m.bot && !distinct.has(m.bot))distinct.set(m.bot,m);
+    shot.captain=Array.from(distinct.values()).some(m=>m.bot.type==='boss'&&m.bot.hp<=(m===main?kit.ink:2));
+    for(const m of distinct.values())colorMark(m,m===main ? kit.ink : 2,shot);
     // Accuracy counts successful activations, not individual petals.
-    if(tagged.size) s.hits++;
+    if(shot.markCount){
+      s.hits++;
+      shot.result=shot.best.result;
+      s.lastResult=s.lastMark=shot.best;
+    }else{
+      shot.reason=main.reason||'open';
+      s.lastResult={result:'miss',reason:shot.reason,shot:s.shots,time:s.time,until:s.time+.36};
+      if(opts.team)emit('miss',main.x,main.y,main.z,null,s.lastResult);
+    }
     if(s.energy<kit.cost) recharge();
   }
 
@@ -377,7 +420,7 @@ export function createArena(level, index=0, opts={}) {
       const amount=(big ? coreLoss : b.type==='guard'?12:b.type==='sentry'?10:8)+Math.floor(floor/4);
       s.health=Math.max(0,s.health-amount);
       s.invulnerable=.55; s.combo=0; s.comboLeft=0;
-      emit('hurt',b.x,b.y,b.z,b,{amount});
+      emit('hurt',b.x,b.y,b.z,b,{amount,health:s.health,maxHealth:s.maxHealth});
       if (s.health<=0) { s.dead=true; s.aim=false; }
     }
     if (big && b.chain<b.phase-1) {
@@ -430,7 +473,7 @@ export function createArena(level, index=0, opts={}) {
     if(b.pauseAtMark>0){ b.pauseAtMark=Math.max(0,b.pauseAtMark-dt);return; }
     const c=COURSE[b.type], [x,z]=b.course[b.station];
     const dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz);
-    const pace=c.speed*(opts.mobile ? .91 : 1)*(1+.10*(b.phase-1))*
+    const pace=c.speed*(opening ? .80 : 1)*(opts.mobile ? .91 : 1)*(1+.10*(b.phase-1))*
       (1+.10*Math.sin(s.time*3.7+b.index));
     const advance=Math.min(1,dt*pace/Math.max(.001,d));
     const nx=b.x+dx*advance,nz=b.z+dz*advance;
@@ -495,7 +538,7 @@ export function createArena(level, index=0, opts={}) {
     for (const b of bots) if (b.windup>0) active++;
     for (const b of bots) {
       if (b.hp<=0) continue;
-      b.flash=Math.max(0,b.flash-dt*10);
+      b.flash=Math.max(0,b.flash-dt*(opening ? 6.5 : 10));
       const oldX=b.x,oldZ=b.z;
       choreography(b,dt);
       b.jog=dt>0 ? Math.hypot(b.x-oldX,b.z-oldZ)/dt : 0;
@@ -568,6 +611,9 @@ export function createArena(level, index=0, opts={}) {
       if (s.dead) break;
     }
     s.speed=dt>0?Math.hypot(s.x-beforeX,s.z-beforeZ)/dt:0;
+    if(s.lastMark&&s.lastMark.until<=s.time)s.lastMark=null;
+    if(s.lastResult&&s.lastResult.until<=s.time)s.lastResult=null;
+    for(const b of bots)if(b.lastMark&&b.lastMark.until<=s.time)b.lastMark=null;
     updateExit();
     nearby();
     if (s.cleared && s.atExit && input.interact) {
