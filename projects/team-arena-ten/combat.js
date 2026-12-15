@@ -1,5 +1,16 @@
 // Deterministic, renderer-independent rules for the virtual signal-tag arenas.
 // World coordinates: +Y up, heading 0 faces -Z; all durations are in seconds.
+// Toy palette cards. Costs, reach, and rhythms are abstract arcade values.
+// Every card shares one paint meter, so changing colour cannot reset a round.
+export const LOADOUTS=Object.freeze([
+  {id:'sidearm', name:'轻点·柠檬', type:'轻巧单点', detail:'点一下，染两格。中距离省色，每次耗 1 格。', paint:0xffda42, auto:false,cost:1,focusFov:52,reach:21,beat:.26,ink:2},
+  {id:'scatter', name:'花团·蜜桃', type:'花瓣扩散', detail:'近处绽开八片花瓣，可同时染到多人。单点耗 3 格。', paint:0xff708b, auto:false,cost:3,focusFov:52,reach:13,beat:.58,ink:3},
+  {id:'stream', name:'彩流·薄荷', type:'彩流连发', detail:'按住画出快速螺旋，近处有效。每点耗 1 格。', paint:0x47ffbd, auto:true,cost:1,focusFov:52,reach:16,beat:.085,ink:1},
+  {id:'field', name:'标准·青柠', type:'均衡连发', detail:'按住连续标记，远近都能用。每点耗 1 格。', paint:0xb8f54d, auto:true,cost:1,focusFov:52,reach:90,beat:.14,ink:1},
+  {id:'precision', name:'远星·鸢尾', type:'聚焦单点', detail:'精瞄放大更明显，点一下染四格。间隔长，耗 3 格。', paint:0xb597ff, auto:false,cost:3,focusFov:36,reach:90,beat:.64,ink:4}
+].map(Object.freeze));
+const kitFor=id=>LOADOUTS.find(k=>k.id===id);
+const BIB_HEIGHT={scout:1.25,sentry:1.32,guard:1.34,boss:1.40};
 const EYE = 1.65;
 const PLAYER_RADIUS = .38;
 const EXIT_RADIUS = 2.2;
@@ -44,14 +55,16 @@ function entry(box,x,y,z,dx,dy,dz,limit) {
 }
 
 export function createArena(level, index=0, opts={}) {
+  let kit=kitFor(opts.loadout) || kitFor('field');
   const floor = clamp(number(index),0,9);
   const [x0,x1,z0,z1]=level.bounds;
   const columns=level.blocks.map(([x,z,w,d,h])=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h}));
   const [exitX,exitZ]=level.exit;
   const bots = level.bots.map(([x,z,type], i)=>{
     const spec=TYPES[type] || TYPES.scout;
+    const baseY=opts.team ? (BIB_HEIGHT[type] ?? spec.y) : spec.y;
     return {
-      x,z,type,index:i,y:spec.y,radius:spec.radius,homeX:x,homeZ:z,
+      x,z,type,index:i,y:baseY,baseY,radius:spec.radius,homeX:x,homeZ:z,
       hp:spec.hp,maxHp:spec.hp,windup:0,phase:1,visible:false,
       zoneRadius:spec.zone,flash:0,targetX:x,targetZ:z,
       cooldown:1.2 + (i*1.141%2.25), duration:1.25,
@@ -63,6 +76,7 @@ export function createArena(level, index=0, opts={}) {
   });
   const s={
     x:level.spawn[0], z:level.spawn[1], yaw:0, pitch:0, radius:PLAYER_RADIUS, eye:EYE,
+    loadout:kit.id, cost:kit.cost, paint:kit.paint, aimFov:kit.focusFov,
     health:100, maxHealth:100, energy:18, capacity:18, charging:0, chargeDuration:1.05,
     bots, remaining:bots.length, cleared:bots.length===0, dead:false, time:0, aim:false,
     events:[], distanceToExit:Infinity, atExit:false, exited:false,
@@ -71,6 +85,9 @@ export function createArena(level, index=0, opts={}) {
   };
   const emit=(type,x,y,z,bot,other)=>{
     const event={type,x,y,z};
+    if (type==='pulse'||type==='hit'||type==='down'||type==='charge') {
+      event.loadout=kit.id; event.paint=kit.paint;
+    }
     if (bot) { event.bot=bot; event.index=bot.index; }
     if (other) Object.assign(event,other);
     s.events.push(event);
@@ -80,6 +97,18 @@ export function createArena(level, index=0, opts={}) {
     s.atExit=s.distanceToExit<=EXIT_RADIUS;
   };
   let cooldown=0, intent=0, lastFire=false, lastReload=false, pace=0;
+
+  function equip(id) {
+    const next=kitFor(id);
+    if (!next) return false;
+    if (kit===next) return true;
+    kit=next;
+    s.loadout=kit.id; s.cost=kit.cost; s.paint=kit.paint; s.aimFov=kit.focusFov;
+    // Neither a change during a recharge nor a quick swap refills the meter.
+    // Only clear buffered taps, never the previous pulse's cooldown.
+    intent=0;
+    return true;
+  }
 
   function open(x,z,r,owner) {
     if (x<x0+r || x>x1-r || z<z0+r || z>z1-r) return false;
@@ -128,9 +157,10 @@ export function createArena(level, index=0, opts={}) {
       b.seen=depth>0 && Math.abs(right)<halfView*opts.aspect && Math.abs(up)<halfView;
     }
   }
-  function trace() {
-    const cp=Math.cos(s.pitch), dx=-Math.sin(s.yaw)*cp, dy=Math.sin(s.pitch), dz=-Math.cos(s.yaw)*cp;
-    let stop=90;
+  function trace(turn=0, tilt=0, assist=true) {
+    const pitch=clamp(s.pitch+tilt,-1.56,1.56), yaw=s.yaw+turn;
+    const cp=Math.cos(pitch), dx=-Math.sin(yaw)*cp, dy=Math.sin(pitch), dz=-Math.cos(yaw)*cp;
+    let stop=kit.reach;
     if (dx>1e-9) stop=Math.min(stop,(x1-s.x)/dx);
     if (dx< -1e-9) stop=Math.min(stop,(x0-s.x)/dx);
     if (dz>1e-9) stop=Math.min(stop,(z1-s.z)/dz);
@@ -149,7 +179,7 @@ export function createArena(level, index=0, opts={}) {
       if (disc>=0) {
         const near=dot-Math.sqrt(disc);
         if (near<nearest && near>=0) { target=bot; nearest=near; }
-      } else if (opts.mobile && opts.assist!==false && dot<stop && bot.visible) {
+      } else if (assist && opts.mobile && opts.assist!==false && dot<stop && bot.visible) {
         // Touch-only forgiveness is limited by angle AND world distance.
         // Never bend an input through a column or change the camera heading.
         const error=(Math.sqrt(sqError)-bot.radius)/dot;
@@ -170,13 +200,11 @@ export function createArena(level, index=0, opts={}) {
     s.charging=s.chargeDuration;
     emit('charge',s.x,EYE,s.z);
   }
-  function pulse() {
-    cooldown+=.14; intent=0; s.energy--; s.shots++;
-    const {x,y,z,bot:b}=trace();
-    emit('pulse',x,y,z,b);
-    if (b) {
-      b.hp--; b.flash=1; b.seen=true; s.hits++;
-      emit('hit',x,y,z,b,{amount:1});
+  function colorMark({x,y,z,bot:b},ink) {
+    if (b && b.hp>0) {
+      const amount=Math.min(ink,b.hp);
+      b.hp-=amount; b.flash=1; b.seen=true;
+      emit('hit',x,y,z,b,{amount});
       if (b.hp===0) {
         b.windup=0; b.signal=0; b.visible=false;
         s.remaining--;
@@ -199,7 +227,41 @@ export function createArena(level, index=0, opts={}) {
         }
       }
     }
-    if (s.energy===0) recharge();
+  }
+
+  function primaryMark() {
+    if (kit.id!=='stream' || s.shots%5===0) return trace();
+    // The next mint dot follows a gentle spiral in screen space.
+    const phase=s.shots*2.399963, radius=s.aim ? .012 : .026;
+    return trace(Math.sin(phase)*radius,Math.cos(phase)*radius);
+  }
+  function pulse() {
+    if (s.energy<kit.cost) { intent=0; recharge(); return; }
+    const main=primaryMark();
+    cooldown+=kit.beat; intent=0; s.energy-=kit.cost; s.shots++;
+    const marks=[main];
+    const splashes=[];
+    if (kit.id==='scatter') {
+      // Resolve the full flower against the SAME snapshot. A marked player
+      // cannot disappear mid-pattern and let a petal pass through to another.
+      const petal=s.aim ? .072 : .118;
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        const m=trace(Math.cos(a)*petal,Math.sin(a)*petal,false);
+        marks.push(m);
+        splashes.push({x:m.x,y:m.y,z:m.z,index:m.bot?.index ?? -1});
+      }
+    }
+    emit('pulse',main.x,main.y,main.z,main.bot,{splashes});
+    const tagged=new Set();
+    for(const m of marks) {
+      if(!m.bot || tagged.has(m.bot)) continue;
+      tagged.add(m.bot);
+      colorMark(m,m===main ? kit.ink : 2);
+    }
+    // Accuracy counts successful activations, not individual petals.
+    if(tagged.size) s.hits++;
+    if(s.energy<kit.cost) recharge();
   }
 
   function prepare(b) {
@@ -277,10 +339,10 @@ export function createArena(level, index=0, opts={}) {
           } else b.dockStation=false;
         }
         const t=clamp(Math.min((b.recovery-b.dockDelay)/.32,(1-b.recovery)/.32),0,1);
-        b.y=spec.y-.63*t*t*(3-2*t);
+        b.y=b.baseY-(opts.team ? .55 : .63)*t*t*(3-2*t);
       }
       if (b.rest>0) return;
-      b.recovery=0; b.y=spec.y;
+      b.recovery=0; b.y=b.baseY;
     }
     b.behavior='ready';
     if (!spec.motion || b.chain) return;
@@ -336,7 +398,9 @@ export function createArena(level, index=0, opts={}) {
 
   function step(dt,input={}) {
     s.events.length=0;
-    if (s.dead || s.exited || input.pause) return s;
+    if (s.dead || s.exited) return s;
+    if (input.equip) equip(input.equip);
+    if (input.pause) return s;
     dt=clamp(number(dt),0,.2);
     s.aim=Boolean(input.aim && !s.cleared);
     const turn=.002*clamp(number(opts.sensitivity,1),.05,6)*(s.aim ? .56 : 1);
@@ -365,7 +429,7 @@ export function createArena(level, index=0, opts={}) {
         s.charging=Math.max(0,s.charging-delta);
         if (s.charging<1e-8) { s.charging=0; s.energy=s.capacity; }
       }
-      if ((intent>0 || input.fire) && !s.charging && cooldown<=0 && s.energy>0) {
+      if ((intent>0 || (input.fire && kit.auto)) && !s.charging && cooldown<=0 && s.energy>0) {
         for (const b of bots) setVisible(b);
         pulse();
       }
@@ -379,11 +443,11 @@ export function createArena(level, index=0, opts={}) {
       s.exited=true;
       emit('exit',exitX,.1,exitZ);
     }
-    s.targetIndex=s.cleared || s.dead ? -1 : (trace().bot?.index ?? -1);
+    s.targetIndex=s.cleared || s.dead ? -1 : (primaryMark().bot?.index ?? -1);
     s.onTarget=s.targetIndex>=0;
     return s;
   }
   updateExit();
   for (const b of bots) setVisible(b);
-  return {state:s,step};
+  return {state:s,step,equip};
 }

@@ -75,8 +75,8 @@ test('project filters and search keep the project navigation usable', async () =
   const search = document.querySelector('#project-search');
   search.value = 'ＩＮＭＯ';
   search.dispatchEvent(new window.Event('input', { bubbles: true }));
-  // Both existing INMO cards are matches when the query is normalized.
-  assert.deepEqual(visible().map((node) => node.dataset.projectId), ['inmo', 'downloads']);
+  // The INMO cards, including the tournament, match normalized search.
+  assert.deepEqual(visible().map((node) => node.dataset.projectId), ['inmo', 'downloads', 'team-arena-ten']);
   search.value = '汉口';
   search.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.deepEqual(visible().map((node) => node.dataset.projectId), ['hankou-1988']);
@@ -120,6 +120,10 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
 test('the AR arena publishes only its local game and all render/input modules', async () => {
   const route = '/team-arena-ten/';
   await assertPublishedReference('./icon.svg', route);
+  for (const art of ['office-cup', 'sidearm', 'scatter', 'stream', 'field', 'precision']) {
+    await assertPublishedReference('./art/' + art + '.webp', route);
+  }
+
   const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js'];
   for (const file of modules) {
     await assertPublishedReference('./' + file, route);
@@ -132,7 +136,7 @@ test('the AR arena publishes only its local game and all render/input modules', 
   await assertPublishedReference('./vendor/three.module.js', route);
   await assertPublishedReference('./vendor/THREE-LICENSE.txt', route);
   const html = await fs.readFile(path.join(output, 'team-arena-ten/index.html'), 'utf8');
-  assert.match(html, /<title>团建协议/);
+  assert.match(html, /<title>INMO Future 眼镜争夺战/);
   assert.doesNotMatch(html, /chatgpt\.site|signin-with-chatgpt/);
   assert.ok(!(await fs.readdir(path.join(output, 'team-arena-ten'))).some(name => /^(?:qa|test|check|\.openai)/.test(name)));
 });

@@ -1,14 +1,16 @@
 import * as THREE from './vendor/three.module.js';
 import {createInput} from './input.js';
 import {LEVELS,buildWorld} from './world.js';
-import {createArena} from './combat.js';
+import * as paint from './combat.js';
+const {createArena}=paint;
+const LOADOUTS=paint.LOADOUTS??[];
 import {createUI} from './ui.js';
 import {createFX} from './fx.js';
 import {createBubbles} from './bubbles.js';
 
 const root=document.querySelector('#app'),canvas=document.querySelector('#game'),boot=document.querySelector('#boot');
 const KEY='team-arena-ten.v1';
-const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true});
+const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true, loadout:'field'});
 let storageOK=true;
 function load(){
   try{
@@ -19,6 +21,7 @@ function load(){
       if(Number.isInteger(saved.checkpoint)&&saved.checkpoint>=0&&saved.checkpoint<=10)d.checkpoint=saved.checkpoint;
       if(Number.isFinite(saved.sensitivity))d.sensitivity=Math.max(.35,Math.min(2,saved.sensitivity));
       if(typeof saved.sound==='boolean')d.sound=saved.sound;
+      if(LOADOUTS.some(item=>item.id===saved.loadout))d.loadout=saved.loadout;
       if(typeof saved.reducedMotion==='boolean')d.reducedMotion=saved.reducedMotion;
     }
     return d;
@@ -29,15 +32,22 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch{sto
 let mode='title',arena=null,world=null,fx=null,renderer=null,floor=0,lastFrame=0,runStart=0;
 let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false;
 let contextLost=false,needsFrame=true;
-const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70};
+const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70,team:true,loadout:save.loadout};
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const bubbles=createBubbles(THREE,root,camera);
-const ui=createUI(root,{start,resume,next,retry,title,settings});
+const ui=createUI(root,{start,resume,next,retry,title,settings,equip});
 const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
 boot?.remove();
 
+function equip(id){
+  if(!LOADOUTS.some(item=>item.id===id)||mode==='playing')return false;
+  if(mode==='pause'&&arena?.equip&&arena.equip(id)===false)return false;
+  opts.loadout=save.loadout=id;
+  persist();
+  return true;
+}
 function settings(changes){
   if(Number.isFinite(changes?.sensitivity))opts.sensitivity=save.sensitivity=Math.max(.35,Math.min(2,changes.sensitivity));
   if(typeof changes?.reducedMotion==='boolean')save.reducedMotion=changes.reducedMotion;
@@ -84,6 +94,7 @@ function snapshot(extra={}){
   const targetDistance=lastBot?Math.hypot(lastBot.x-s.x,lastBot.z-s.z):null;
   const threat=Boolean(s?.bots.some(b=>b.hp>0&&b.windup>.14&&b.zoneRadius>0&&Number.isFinite(b.targetX)&&Math.hypot(s.x-b.targetX,s.z-b.targetZ)<b.zoneRadius));
   return {
+    loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
     capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
     remaining:s?.remaining??level.bots.length,cleared:s?.cleared??false,aim:s?.aim??false,
@@ -104,13 +115,13 @@ function setMode(nextMode,error){
 }
 function entry(f){
   if(contextLost){setMode('error','图形连接中断，请刷新此页面。');return;}
-  opts.fov=70;floor=f;arena=createArena(LEVELS[floor],floor,opts);
+  opts.fov=70;opts.loadout=save.loadout;floor=f;arena=createArena(LEVELS[floor],floor,opts);
   if(world)world();
   world=buildWorld(THREE,scene,LEVELS[floor],floor);
   worldCleared=false;
   bubbles.reset();
   fx.reset(arena.state);
-  lastFeedback=runStart===0?'虚拟守卫 · 瞄准核心，命中得分':'';feedbackUntil=performance.now()+3300;currentPulse=0;delete root.dataset.impact;
+  lastFeedback=runStart===0?'彩弹团建 · 命中队服留色，记满得分':'';feedbackUntil=performance.now()+3300;currentPulse=0;delete root.dataset.impact;
   camera.fov=70; camera.updateProjectionMatrix();
   cameraPose(arena.state,0);
   setMode('playing');
@@ -153,7 +164,7 @@ function cameraPose(s,dt){
   camera.position.set(s.x,1.65,s.z);
   camera.rotation.set(s.pitch,s.yaw,0,'YXZ');
   // Keep the horizon level. Aim is a gentle optical crop, not a camera lurch.
-  const medium=70,focus=52,target=s.aim?focus:medium;
+  const medium=70,focus=Math.max(opts.mobile?43:36,s.aimFov??52),target=s.aim?focus:medium;
   const base=camera.aspect<1?target+5:target;
   const desired=save.reducedMotion?base:THREE.MathUtils.lerp(camera.fov,base,1-Math.exp(-dt*13));
   if(Math.abs(desired-camera.fov)>.018){camera.fov=desired;camera.updateProjectionMatrix();}
@@ -162,7 +173,7 @@ function cameraPose(s,dt){
 function feedback(s){
   for(const e of s.events){
     const p=e.type;
-    const msg=p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'守卫已离线':p==='charge'?'能量补充中':p==='hurt'?'护盾受损':p==='hit'?'命中':'';
+    const msg=p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':'';
     if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:680);}
     // These data flags only drive CSS game feedback and never intercept input.
     if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;

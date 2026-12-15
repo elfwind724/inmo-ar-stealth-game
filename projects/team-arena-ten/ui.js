@@ -21,7 +21,7 @@ const paths = {
   shield:'<path d="m12 2 9 4-2 10-7 6-7-6L3 6z"/><path d="M12 7v10m-5-5h10"/>',
   energy:'<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>',
   pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
-  bot:'<path d="M3 10 8 5h8l5 5v7l-5 3H8l-5-3zM8 5 5 2m11 3 3-3"/><circle cx="12" cy="12" r="3"/>',
+  bot:'<circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 4a3.4 3.4 0 0 1 0 6m2 3q4 0 4 6"/>',
   reload:'<path d="M4 8a9 9 0 1 1 0 8M4 3v6h6"/><path fill="currentColor" stroke="none" d="m13 7-5 6h3v4l5-6h-3z"/>',
   use:'<path d="m5 11 7-7 7 7m-14 7 7-7 7 7"/>',
   aim:'<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3.8"/><circle cx="12" cy="12" r=".5"/>',
@@ -111,7 +111,7 @@ function towerArt(){
     </g>
     <g transform="matrix(1 -.317 0 1 472 291)">${facade(7,224,true)}
       <path d="M18 12h186v39H18Z" fill="#0b2350"/>
-      <text x="111" y="39" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="3" font-weight="900" font-size="22" fill="#fff5cb">AR OPEN</text>
+      <text x="111" y="39" text-anchor="middle" font-family="Arial,sans-serif" letter-spacing="2" font-weight="900" font-size="21" fill="#fff5cb">PAINT CUP</text>
     </g>
     <path d="M472 284v477" stroke="#b9d2d9" stroke-width="7"/>
     <g transform="translate(237 257) skewY(14)">
@@ -154,22 +154,22 @@ function hud(){
     <div class="at-stage">
       <div class="at-floor"><b></b><strong></strong><span>${icon('bot')}<em></em></span></div>
       <div class="at-bars">
-        <div class="at-meter at-health" aria-label="护盾">${icon('shield')}<strong>100</strong><i><s></s></i></div>
-        <div class="at-meter at-cell" aria-label="能量">${icon('energy')}<strong>18</strong><i><s></s></i></div>
+        <div class="at-meter at-health" aria-label="剩余护盾">${icon('shield')}<strong>100</strong><i><s></s></i></div>
+        <div class="at-meter at-cell" aria-label="彩量">${icon('energy')}<strong>18</strong><i><s></s></i></div>
       </div>
     </div>
-    <div class="at-boss" hidden><div><span>顶层首领</span><b></b></div><i><s></s></i></div>
+    <div class="at-boss" hidden><div><span>老板挑战赛</span><b></b></div><i><s></s></i></div>
     <div class="at-streak" hidden></div>
     <div class="at-ret" aria-hidden="true"><div><i></i><i></i><i></i><i></i><b></b></div></div>
     <div class="at-hitmark" aria-hidden="true"></div>
-    <div class="at-warning" hidden>移出光圈</div>
+    <div class="at-warning" hidden>移出彩圈</div>
     <div class="at-tip" role="status" hidden></div>
     <div class="at-compass" hidden>${icon('arrow')}<span></span></div>
     <div class="at-hint" hidden></div>
     <div id="touch">
       <div id="stick" aria-hidden="true"><i id="nub"></i></div>
-      ${touchButton('fire','发射','fire')}${touchButton('aim','精瞄','aim')}${touchButton('reload','充能','reload')}
-      ${touchButton('use','升降台','use')}
+      ${touchButton('fire','发射','fire')}${touchButton('aim','精瞄','aim')}${touchButton('reload','补彩','reload')}
+      ${touchButton('use','电梯','use')}
       <button type="button" id="pause" aria-label="暂停游戏">${icon('pause')}<span>Esc</span></button>
     </div>
   </div>`;
@@ -177,38 +177,92 @@ function hud(){
 function act(action,title,style='link',ic=''){
   return `<button class="at-act at-${style}" type="button" data-act="${action}">${ic&&style!=='primary'?icon(ic):''}<span>${title}</span>${style==='primary'?icon(ic||'go'):''}</button>`;
 }
+// Palette emblems mirror the five in-game toy styles, not real equipment.
+const palette={
+  sidearm:{category:"手枪型",color:'#ffe664',shape:'<circle cx="56" cy="50" r="17"/><path d="M56 19v6m0 50v6M25 50h6m50 0h6"/>'},
+  scatter:{category:"霰弹型",color:'#ff976e',shape:'<circle cx="56" cy="50" r="5"/><circle cx="56" cy="30" r="6"/><circle cx="74" cy="45" r="6"/><circle cx="67" cy="66" r="6"/><circle cx="44" cy="66" r="6"/><circle cx="37" cy="45" r="6"/>'},
+  stream:{category:"机枪型",color:'#5ce9d5',shape:'<path d="m31 47 20-14m-10 23 21-15m-12 23 21-15"/><circle cx="79" cy="37" r="5"/>'},
+  field:{category:"步枪型",color:'#d3ff54',shape:'<path d="m56 25 22 13v25L56 75 34 63V38Z"/><path d="m44 49 8 9 16-19"/>'},
+  precision:{category:"狙击型",color:'#d6b4ff',shape:'<path d="m56 23 6 19 19 8-19 7-6 20-7-20-18-7 18-8Z"/>'}
+};
+const known = d => Array.isArray(d.loadouts)?d.loadouts.filter(k=>k&&Object.hasOwn(palette,k.id)):[];
+const chosen = d => known(d).find(k=>k.id===d.loadout)||known(d).find(k=>k.id==='field');
+function inkArt(id){
+  const kit=palette[id];
+  return `<svg class="at-ink" aria-hidden="true" viewBox="0 0 112 100">
+    <g fill="currentColor">
+      <path d="M22 34C25 19 19 7 26 8s12 18 20 12C64 8 73 26 83 20c7-4 12-10 16-6s-10 15-9 21c7 14 16 11 14 18s-14 4-17 15c-3 10-15 9-20 17s-3 14-9 13-5-16-23-19C20 77 22 66 13 69S1 73 1 67s18-6 18-20C17 37 6 39 9 34s11 5 13 0Z"/>
+      <circle cx="16" cy="16" r="4"/><circle cx="91" cy="78" r="6"/><circle cx="98" cy="91" r="3"/>
+      <circle cx="69" cy="9" r="3"/><circle cx="28" cy="89" r="3"/>
+    </g>
+    <g fill="none" stroke="#0c1839" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${kit.shape}</g>
+  </svg>`;
+}
+function kitLink(d){
+  const k=chosen(d);
+  if(!k)return '';
+  return `<button class="at-kit-link" type="button" data-act="loadouts" data-id="${k.id}">
+    ${inkArt(k.id)}<span>彩弹装备<small>${safe(k.name)}</small></span>${icon('arrow')}</button>`;
+}
+function kitPage(d){
+  const kits=known(d),current=chosen(d),def=kits.find(k=>k.id==='field');
+  return `<div class="at-locker">
+    <div class="at-config-head"><h2>彩弹装备</h2>${act('back','返回','link','back')}</div>
+    <p class="at-locker-tip">均为虚构彩弹玩具。点选即装备，共用彩量。${def?' 默认：'+safe(def.name):''}</p>
+    <div class="at-kits" role="group" aria-label="彩弹款式">
+      ${kits.map((k,i)=>{
+        const selected=k.id===current.id;
+        const mode=k.auto??(k.id==='field'||k.id==='stream');
+        const cost=k.cost??(k.id==='scatter'||k.id==='precision'?3:1);
+        return `<button type="button" class="at-kit" data-act="equip" data-id="${k.id}" aria-pressed="${selected}">
+          <span class="at-kit-mark">${inkArt(k.id)}<img data-paint-art class="at-kit-photo" src="./art/${k.id}.webp" alt="" draggable="false" decoding="async"><b>${pad(i+1)}</b></span>
+          <span class="at-kit-body">
+            <span class="at-kit-type">${palette[k.id].category}玩具</span>
+            <strong>${safe(k.name)}</strong>
+            <small>${safe(k.type || (mode?'按住连发':'单次点按'))} · 耗彩 ${safe(cost)}</small>
+            <span class="at-kit-desc">${safe(k.detail)}</span>
+          </span>
+          <span class="at-pick-state">${selected?'已装备':'选用'}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div class="at-equipped" role="status">已装备 · ${safe(current.name)}</div>
+  </div>`;
+}
+
 function settingsPage(d){
   return `<div class="at-config">
     <div class="at-config-head"><h2>操作与设置</h2>${act('back','返回','link','back')}</div>
+    ${chosen(d)?'<p class="at-kit-help">当前彩弹玩具：'+safe(chosen(d).name)+'。从主菜单或暂停画面的「彩弹装备」切换五种款式。</p>':''}
     <section class="at-guide">
       <div><h3>${icon('keyboard')}键鼠</h3>
-        <p><b>WASD</b> 移动，鼠标转向。<br>左键发射，按住右键精瞄。<br><b>R</b> 充能 · <b>E</b> 使用升降台 · <b>Esc</b> 暂停</p>
+        <p><b>WASD</b> 移动，鼠标转向。<br>左键发射，按住右键精瞄。<br><b>R</b> 补彩 · <b>E</b> 使用电梯 · <b>Esc</b> 暂停</p>
         <small>若指针未锁定，可按住鼠标拖动转向。</small>
       </div>
       <div><h3>${icon('phone')}触屏</h3>
-        <p>左侧移动，右侧拖动转向。<br>按住发射键滑动，边打边转向。<br>点按精瞄切换，也可以按住临时精瞄。</p>
+        <p>左侧移动，右侧拖动转向。<br>滑动发射键也能转向。<br>点按精瞄切换，也可以按住临时精瞄。</p>
         <small>横屏双拇指操作，视野更宽。</small>
       </div>
     </section>
     <label class="at-slide">转向灵敏度<input type="range" min="0.35" max="2" step="0.05" data-opt="sensitivity" value="${clamp(d.sensitivity??1,.35,2)}"><output>${Math.round(100*clamp(d.sensitivity??1,.35,2))}%</output></label>
     <label class="at-switch">游戏声音<input type="checkbox" role="switch" data-opt="sound" ${d.sound===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
-    <p class="at-rule">让所有虚拟守卫离线，再走到电梯前的绿色地垫。地面光圈亮起时，及时移出范围。</p>
+    <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。</p>
   </div>`;
 }
 function lobby(d){
   const saved = clamp(d.checkpoint,0,10);
-  return `<div class="at-backdrop">${towerArt()}</div>
-    <div class="at-brand">${icon('brand')}成都<span></span>AR 团建赛</div>
-    <div class="at-poster">
-      <div class="at-logo"><h1>团建协议</h1><div class="at-ribbon"><strong>十层挑战</strong><i></i><i></i><i></i></div></div>
-      <p class="at-tagline">穿过十层办公区，赢取虚拟 AR 眼镜。</p>
+  return `<div class="at-backdrop">${towerArt()}<img data-paint-art class="at-team-photo" src="./art/office-cup.webp" alt="虚构公司的同事们在办公楼参加彩弹团建赛" fetchpriority="high" decoding="async" draggable="false"></div>
+    <div class="at-brand">${icon('brand')}成都<span></span>彩弹团建赛</div>
+    ${kitLink(d)}<div class="at-poster">
+      <div class="at-logo"><div class="at-ribbon" aria-hidden="true"><strong>INMO Future</strong><i></i><i></i><i></i></div><h1 aria-label="INMO Future 眼镜争夺战">眼镜争夺战</h1></div>
+      <p class="at-tagline">和同事比彩弹，登顶赢虚拟 AR 眼镜。</p>
       <div class="at-actions">
         ${saved?act('continue','继续游戏 <em>'+pad(saved)+'F</em>','primary'):act('start','开始新游戏','primary')}
         <div class="at-row">${saved?act('start','开始新游戏','link','retry'):''}${act('settings','操作与设置','link','settings')}</div>
       </div>
     </div>
-    <div class="at-foot"><span>单人挑战</span><i></i><span>${d.best>0?'最快登顶 '+clock(d.best):'共 10 层'}</span>${d.storageOK===false?'<i></i>仅保留本次进度':''}</div>`;
+    <div class="at-foot"><span>单人挑战</span><i></i><small class="at-unofficial">非官方同人游戏</small><i></i><span>${d.best>0?'最快登顶 '+clock(d.best):'共 10 层'}</span>${d.storageOK===false?'<i></i>仅保留本次进度':''}</div>`;
 }
 function scoreboard(mode,d){
   const floor = clamp(d.floor,1,10), title = safe(d.name);
@@ -218,13 +272,13 @@ function scoreboard(mode,d){
   const again=act('retry','重试本层','primary','retry'), home=act('title','返回主菜单','link','back');
   switch(mode){
     case 'pause':
-      line='暂停中'; head=pad(floor)+'F · '+title;
-      body='本层用时 '+clock(d.time)+'　 /　剩余守卫 '+remaining;
+      line='暂停中'; head=pad(floor)+'F · '+title;right=kitLink(d);
+      body='本层用时 '+clock(d.time)+'　 /　剩余对手 '+remaining;
       if(d.brief)body+='<span class="at-brief">'+safe(d.brief)+'</span>';
       buttons=act('resume','继续游戏','primary')+'<div class="at-row">'+act('settings','操作与设置','link','settings')+act('retry','重试本层','link','retry')+'</div>'+home; break;
     case 'failed':
-      line=pad(floor)+'F · '+title; head='护盾离线';
-      body='还剩 '+remaining+' 台守卫。试着在地面光圈收拢前移开。';
+      line=pad(floor)+'F · '+title; head='本轮出局';
+      body='还剩 '+remaining+' 位同事在场。避开地面的彩圈，再来一局。';
       buttons=again+home; break;
     case 'lift':
       line=pad(floor)+'F · '+title; head='本层通过';
@@ -253,7 +307,7 @@ function scoreboard(mode,d){
 export function createUI(root, callbacks={}){
   const doc=root.ownerDocument, wrap=doc.createElement('div');
   wrap.className='at-ui';
-  wrap.innerHTML=hud()+'<section class="at-menu" role="dialog" aria-modal="true" aria-label="团建协议：十层挑战" hidden></section>';
+  wrap.innerHTML=hud()+'<section class="at-menu" role="dialog" aria-modal="true" aria-label="INMO Future 眼镜争夺战" hidden></section>';
   root.append(wrap);
   const q=s=>wrap.querySelector(s);
   const panel=q('.at-menu'), overlay=q('.at-hud');
@@ -263,13 +317,24 @@ export function createUI(root, callbacks={}){
     boss:q('.at-boss'), bossPhase:q('.at-boss b'), bossBar:q('.at-boss s'),
     combo:q('.at-streak'), tip:q('.at-tip'), hint:q('.at-hint'), warning:q('.at-warning'),
     compass:q('.at-compass'), arrow:q('.at-compass svg'), navText:q('.at-compass span'),
-    lift:q('#use'), name:q('#use span')
+    lift:q('#use'), name:q('#use span'), trigger:q('#fire span')
   };
   let state={sensitivity:1, reducedMotion:false, sound:true}, mode='', sub='', dead=false;
+  // Mark an image ready only after the browser has decoded a natural size.
+  // A missing or malformed asset leaves its independently drawn vector intact.
+  function artReady(ev){
+    const img=ev.target;
+    if(!img?.hasAttribute?.('data-paint-art')||!panel.contains(img))return;
+    const ok=ev.type!=='error'&&img.naturalWidth>0&&img.naturalHeight>0;
+    flag(img.parentElement,'data-painted',ok);
+  }
+  panel.addEventListener('load',artReady,true);
+  panel.addEventListener('error',artReady,true);
   function draw(keepKeyboard=false){
     const page=sub||mode;
     wrap.dataset.page=page;
-    panel.innerHTML=page==='settings'?settingsPage(state):page==='title'?lobby(state):scoreboard(page,state);
+    panel.innerHTML=page==='loadouts'?kitPage(state):page==='settings'?settingsPage(state):page==='title'?lobby(state):scoreboard(page,state);
+    for(const img of panel.querySelectorAll('img[data-paint-art]'))if(img.complete)artReady({target:img});
     panel.scrollTop=0;
     if(keepKeyboard)panel.querySelector('button')?.focus({preventScroll:true});
   }
@@ -295,6 +360,12 @@ export function createUI(root, callbacks={}){
     flag(overlay,'data-empty',health<=30);flag(overlay,'data-focused',d.aim);
     flag(overlay,'data-target',d.onTarget);flag(overlay,'data-clear',cleared);
     flag(overlay,'data-charge',d.charging);
+    const kit=d.loadout||state.loadout||'field';
+    if(overlay.dataset.kit!==kit){
+      overlay.dataset.kit=kit;
+      text(e.trigger,kit==='field'||kit==='stream'?'连发':'点发');
+    }
+    flag(overlay,'data-precision',d.aim&&kit==='precision');
     text(e.floor,pad(d.floor??1)+'F'); text(e.title,d.name||'竞技场');
     text(e.bots,cleared?'通过':String(d.remaining??0));text(e.health,Math.ceil(health));text(e.energy,pad(energy));
     value(e.healthBar,'--fill',Math.round(health)+'%');
@@ -305,12 +376,12 @@ export function createUI(root, callbacks={}){
       value(e.bossBar,'--fill',Math.round(100*clamp(d.bossHp/d.bossMaxHp,0,1))+'%');
     }
     visible(e.combo,!cleared&&d.combo>1);
-    if(!e.combo.hidden)text(e.combo,'×'+Math.floor(d.combo)+' 连击');
+    if(!e.combo.hidden)text(e.combo,'×'+Math.floor(d.combo)+' 连标');
     visible(e.lift,ready&&mobile);
     if(ready)text(e.name,d.floor===10?'领奖':'上楼');
     const danger=!!d.threat&&!cleared;
     visible(e.warning,danger);
-    const msg=danger||cleared?'':d.charging?'充能中':d.feedback||'';
+    const msg=danger||cleared?'':d.charging?'补彩中':d.feedback||'';
     text(e.tip,msg); visible(e.tip,!!msg);
     const seeking=!danger&&!cleared&&Number.isFinite(d.targetBearing)&&d.remaining===1;
     visible(e.compass,cleared||seeking);
@@ -318,17 +389,40 @@ export function createUI(root, callbacks={}){
       const bearing=cleared?d.bearing:d.targetBearing;
       visible(e.arrow,!ready&&Number.isFinite(bearing));
       if(!e.arrow.hidden)value(e.arrow,'transform','rotate('+(Math.round(bearing*180/Math.PI)-90)+'deg)');
-      const cue=d.floor===10?'领取奖励':'使用升降台';
-      text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往升降台':('最后一台'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
+      const cue=d.floor===10?'领取奖励':'使用电梯';
+      text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往电梯':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
     }
     const opening=d.floor===1&&d.time<6&&!cleared&&!danger&&!msg;
     visible(e.hint,opening);
-    if(opening)text(e.hint,mobile?'左侧移动 · 按住发射键滑动转向':'WASD 移动 · 左键发射 · 按住右键精瞄');
+    if(opening){
+      const auto=kit==='stream'||kit==='field';
+      text(e.hint,mobile?(auto?'左侧移动 · 按住连发键滑动转向':'左侧移动 · 右侧转向 · 点按发射'):(auto?'WASD 移动 · 左键连发 · 按住右键精瞄':'WASD 移动 · 左键点发 · 按住右键精瞄'));
+    }
   }
   function click(ev){
     const b=ev.target.closest?.('[data-act]');
     if(!b||!panel.contains(b)||dead||mode==='playing')return;
     const act=b.dataset.act;
+    if(act==='loadouts'&&chosen(state)){
+      sub='loadouts';draw(ev.detail===0);
+      if(ev.detail===0)panel.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(act==='equip'&&sub==='loadouts'){
+      const picked=known(state).find(k=>k.id===b.dataset.id);
+      if(!picked||picked.id===state.loadout)return;
+      if(callbacks.equip?.(picked.id)===false)return;
+      state.loadout=picked.id;
+      if(sub==='loadouts'){
+        for(const tile of panel.querySelectorAll('[data-act="equip"]')){
+          const selected=tile.dataset.id===picked.id;
+          tile.setAttribute('aria-pressed',String(selected));
+          text(tile.querySelector('.at-pick-state'),selected?'已装备':'选用');
+        }
+        text(q('.at-equipped'),'已装备 · '+picked.name);
+      }
+      return;
+    }
     if(act==='settings'||act==='back'||(act==='start'&&mode==='title'&&state.checkpoint>1)){
       sub=act==='settings'?'settings':act==='back'?'':'confirm';draw(ev.detail===0);return;
     }
@@ -356,6 +450,7 @@ export function createUI(root, callbacks={}){
   function destroy(){
     dead=true;
     panel.removeEventListener('click',click);panel.removeEventListener('input',controls);doc.removeEventListener('keydown',key);
+    panel.removeEventListener('load',artReady,true);panel.removeEventListener('error',artReady,true);
     wrap.remove();
   }
   return {show,update,destroy};

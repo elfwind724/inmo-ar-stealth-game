@@ -16,4 +16,4 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#080b1c;col
 .ar-bubble[data-tone="charge"]::after,.ar-bubble[data-tone="dock"]::after{border-top-color:#d9f6ff}
 .tower-home{position:absolute;z-index:12;bottom:calc(16px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));display:inline-flex;align-items:center;min-height:44px;padding:6px 13px;color:#fff;background:#121934d9;border:1px solid #8cd8ff87;border-radius:6px;font-size:13px;font-weight:750;text-decoration:none}
 .tower-home:focus-visible{outline:2px solid #d9fc66;outline-offset:3px}
-#app:not([data-game-mode="title"]) .tower-home,#app:has(.at-ui[data-page="settings"]) .tower-home,#app:has(.at-ui[data-page="confirm"]) .tower-home{display:none}
+#app:not([data-game-mode="title"]) .tower-home,#app:has(.at-ui[data-page="settings"]) .tower-home,#app:has(.at-ui[data-page="confirm"]) .tower-home,#app:has(.at-ui[data-page="loadouts"]) .tower-home{display:none}
