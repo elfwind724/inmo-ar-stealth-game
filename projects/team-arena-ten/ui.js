@@ -145,12 +145,16 @@ function prizeArt(){
     </g></svg>`;
 }
 
+function prizePlate(){
+  return `<div class="at-prize at-prize-plate">${prizeArt()}<img class="at-prize-photo" data-paint-art src="./art/future-prize.webp" alt="黑色 Future 空间眼镜的原创领奖插画" decoding="async"></div>`;
+}
 function touchButton(id,label,ic){
   return `<button type="button" id="${id}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`;
 }
 function hud(){
   return `<div class="at-hud" hidden>
     <div class="at-rim"></div>
+    <div class="at-bull" hidden>胸牌正中 <b>+35</b></div><div class="at-loot-prompt" hidden></div>
     <div class="at-stage">
       <div class="at-floor"><b></b><strong></strong><span>${icon('bot')}<em></em></span></div>
       <div class="at-bars">
@@ -247,7 +251,7 @@ function settingsPage(d){
     <label class="at-slide">转向灵敏度<input type="range" min="0.35" max="2" step="0.05" data-opt="sensitivity" value="${clamp(d.sensitivity??1,.35,2)}"><output>${Math.round(100*clamp(d.sensitivity??1,.35,2))}%</output></label>
     <label class="at-switch">游戏声音<input type="checkbox" role="switch" data-opt="sound" ${d.sound===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
-    <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。</p>
+    <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。近处装备卡可按 E 或点「拾取」换装。脚下出现彩圈时，及时移开。</p>
   </div>`;
 }
 function lobby(d){
@@ -259,7 +263,7 @@ function lobby(d){
       <p class="at-tagline">和同事比彩弹，登顶赢虚拟 AR 眼镜。</p>
       <div class="at-actions">
         ${saved?act('continue','继续游戏 <em>'+pad(saved)+'F</em>','primary'):act('start','开始新游戏','primary')}
-        <div class="at-row">${saved?act('start','开始新游戏','link','retry'):''}${act('settings','操作与设置','link','settings')}</div>
+        <div class="at-row">${saved?act('start','开始新游戏','link','retry'):''}${act('settings','操作与设置','link','settings')}${act('prize','奖品预览','link','brand')}</div>
       </div>
     </div>
     <div class="at-foot"><span>单人挑战</span><i></i><small class="at-unofficial">非官方同人游戏</small><i></i><span>${d.best>0?'最快登顶 '+clock(d.best):'共 10 层'}</span>${d.storageOK===false?'<i></i>仅保留本次进度':''}</div>`;
@@ -290,7 +294,11 @@ function scoreboard(mode,d){
       line='10F · 挑战完成';head='成功登顶！';
       body='获得虚拟奖品 <strong>INMO Future AR 眼镜</strong><br>总用时 '+clock(d.time)+'　 /　命中率 '+accuracy+'<br><small>游戏内纪念奖励，非实物，不可兑换。</small>';
       buttons=act('start','再来一局','primary','retry')+home;
-      right=prizeArt();break;
+      right=prizePlate();break;
+    case 'prize':
+      line='终局奖品 · 美术预览';head='INMO Future';
+      body='依据产品公开外观绘制的游戏纪念奖品。<br><small>非官方合作，非实物，不可兑换。</small><br><a class="at-source" href="https://www.inmolens.com/future" target="_blank" rel="noreferrer noopener">外观参考：影目官网</a>';
+      buttons=act('back','返回主菜单','primary','back');right=prizePlate();break;
     case 'confirm':
       line='新游戏';head='从第一层开始？';
       body='将替换第 '+clamp(d.checkpoint,1,10)+' 层的进度，保留最快通关记录。';
@@ -317,7 +325,7 @@ export function createUI(root, callbacks={}){
     boss:q('.at-boss'), bossPhase:q('.at-boss b'), bossBar:q('.at-boss s'),
     combo:q('.at-streak'), tip:q('.at-tip'), hint:q('.at-hint'), warning:q('.at-warning'),
     compass:q('.at-compass'), arrow:q('.at-compass svg'), navText:q('.at-compass span'),
-    lift:q('#use'), name:q('#use span'), trigger:q('#fire span')
+    loot:q('.at-loot-prompt'),bull:q('.at-bull'),lift:q('#use'), name:q('#use span'), trigger:q('#fire span')
   };
   let state={sensitivity:1, reducedMotion:false, sound:true}, mode='', sub='', dead=false;
   // Mark an image ready only after the browser has decoded a natural size.
@@ -377,11 +385,17 @@ export function createUI(root, callbacks={}){
     }
     visible(e.combo,!cleared&&d.combo>1);
     if(!e.combo.hidden)text(e.combo,'×'+Math.floor(d.combo)+' 连标');
-    visible(e.lift,ready&&mobile);
+    const pickup=Boolean(d.pickup&&!ready);
+    visible(e.lift,(ready||pickup)&&mobile);
     if(ready)text(e.name,d.floor===10?'领奖':'上楼');
+    else if(pickup)text(e.name,'拾取');
+    e.lift?.setAttribute('aria-label',pickup?'拾取装备':'电梯');
+    visible(e.loot,pickup);
+    if(pickup)text(e.loot,(mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup);
+    visible(e.bull,d.bullseye);
     const danger=!!d.threat&&!cleared;
     visible(e.warning,danger);
-    const msg=danger||cleared?'':d.charging?'补彩中':d.feedback||'';
+    const msg=danger||cleared||d.bullseye?'':d.charging?'补彩中':d.feedback||'';
     text(e.tip,msg); visible(e.tip,!!msg);
     const seeking=!danger&&!cleared&&Number.isFinite(d.targetBearing)&&d.remaining===1;
     visible(e.compass,cleared||seeking);
@@ -423,6 +437,7 @@ export function createUI(root, callbacks={}){
       }
       return;
     }
+    if(act==='prize'){sub='prize';draw(ev.detail===0);return;}
     if(act==='settings'||act==='back'||(act==='start'&&mode==='title'&&state.checkpoint>1)){
       sub=act==='settings'?'settings':act==='back'?'':'confirm';draw(ev.detail===0);return;
     }

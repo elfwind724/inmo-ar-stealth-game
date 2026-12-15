@@ -7,10 +7,11 @@ const LOADOUTS=paint.LOADOUTS??[];
 import {createUI} from './ui.js';
 import {createFX} from './fx.js';
 import {createBubbles} from './bubbles.js';
+import {createLoot} from './loot.js';
 
 const root=document.querySelector('#app'),canvas=document.querySelector('#game'),boot=document.querySelector('#boot');
 const KEY='team-arena-ten.v1';
-const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true, loadout:'field'});
+const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true, loadout:'field', dropSeed:0});
 let storageOK=true;
 function load(){
   try{
@@ -22,6 +23,7 @@ function load(){
       if(Number.isFinite(saved.sensitivity))d.sensitivity=Math.max(.35,Math.min(2,saved.sensitivity));
       if(typeof saved.sound==='boolean')d.sound=saved.sound;
       if(LOADOUTS.some(item=>item.id===saved.loadout))d.loadout=saved.loadout;
+      if(Number.isInteger(saved.dropSeed))d.dropSeed=saved.dropSeed;
       if(typeof saved.reducedMotion==='boolean')d.reducedMotion=saved.reducedMotion;
     }
     return d;
@@ -30,13 +32,14 @@ function load(){
 const save=load();
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch{storageOK=false;}}
 let mode='title',arena=null,world=null,fx=null,renderer=null,floor=0,lastFrame=0,runStart=0;
-let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false;
+let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false,bullUntil=0;
 let contextLost=false,needsFrame=true;
 const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70,team:true,loadout:save.loadout};
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const bubbles=createBubbles(THREE,root,camera);
+const loot=createLoot(THREE,scene,LOADOUTS);
 const ui=createUI(root,{start,resume,next,retry,title,settings,equip});
 const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
 boot?.remove();
@@ -95,6 +98,8 @@ function snapshot(extra={}){
   const threat=Boolean(s?.bots.some(b=>b.hp>0&&b.windup>.14&&b.zoneRadius>0&&Number.isFinite(b.targetX)&&Math.hypot(s.x-b.targetX,s.z-b.targetZ)<b.zoneRadius));
   return {
     loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
+    pickup:s?.pickup?LOADOUTS.find(k=>k.id===s.pickup.kit)?.name:null,
+    bullseye:performance.now()<bullUntil, score:s?.score??0,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
     capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
     remaining:s?.remaining??level.bots.length,cleared:s?.cleared??false,aim:s?.aim??false,
@@ -115,11 +120,11 @@ function setMode(nextMode,error){
 }
 function entry(f){
   if(contextLost){setMode('error','图形连接中断，请刷新此页面。');return;}
-  opts.fov=70;opts.loadout=save.loadout;floor=f;arena=createArena(LEVELS[floor],floor,opts);
+  opts.fov=70;opts.loadout=save.loadout;opts.dropSeed=save.dropSeed;floor=f;arena=createArena(LEVELS[floor],floor,opts);
   if(world)world();
   world=buildWorld(THREE,scene,LEVELS[floor],floor);
   worldCleared=false;
-  bubbles.reset();
+  bubbles.reset();loot.reset();bullUntil=0;
   fx.reset(arena.state);
   lastFeedback=runStart===0?'彩弹团建 · 命中队服留色，记满得分':'';feedbackUntil=performance.now()+3300;currentPulse=0;delete root.dataset.impact;
   camera.fov=70; camera.updateProjectionMatrix();
@@ -131,7 +136,7 @@ function entry(f){
 function start(resumeSaved=false){
   if(!boot3D())return;
   if(!resumeSaved||!save.checkpoint){
-    save.checkpoint=1;save.elapsed=0;save.hits=0;save.shots=0;persist();
+    save.checkpoint=1;save.elapsed=0;save.hits=0;save.shots=0;save.dropSeed=(Math.random()*0xffffffff)|0;persist();
   }
   runStart=save.elapsed;won=false;
   entry(save.checkpoint-1);
@@ -173,8 +178,10 @@ function cameraPose(s,dt){
 function feedback(s){
   for(const e of s.events){
     const p=e.type;
-    const msg=p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':'';
-    if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:680);}
+    if(e.bullseye){bullUntil=performance.now()+760;}
+    if(p==='pickup'&&LOADOUTS.some(k=>k.id===e.kit)){opts.loadout=save.loadout=e.kit;persist();}
+    const msg=p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':'';
+    if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:p==='pickup'?1700:680);}
     // These data flags only drive CSS game feedback and never intercept input.
     if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;
     if(p==='hit'||p==='down'||p==='hurt')currentPulse=performance.now()+130;
@@ -205,6 +212,7 @@ function loop(t){
     if(s.cleared!==worldCleared){worldCleared=s.cleared;world?.setUnlocked?.(worldCleared);}
     world?.update?.(s.time,save.reducedMotion);
     fx.update(dt,s,moves,{reducedMotion:save.reducedMotion,mobile:opts.mobile});
+    loot.update(s,save.reducedMotion);
     bubbles.update(s,{mobile:opts.mobile});
     if(s.dead){setMode('failed');}
     else if(s.events.some(e=>e.type==='exit'))transition();

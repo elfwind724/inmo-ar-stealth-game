@@ -120,11 +120,11 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
 test('the AR arena publishes only its local game and all render/input modules', async () => {
   const route = '/team-arena-ten/';
   await assertPublishedReference('./icon.svg', route);
-  for (const art of ['office-cup', 'sidearm', 'scatter', 'stream', 'field', 'precision']) {
+  for (const art of ['office-cup', 'future-prize', 'sidearm', 'scatter', 'stream', 'field', 'precision']) {
     await assertPublishedReference('./art/' + art + '.webp', route);
   }
 
-  const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js'];
+  const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js', 'loot.js'];
   for (const file of modules) {
     await assertPublishedReference('./' + file, route);
     const source = await fs.readFile(path.join(output, 'team-arena-ten', file), 'utf8');
