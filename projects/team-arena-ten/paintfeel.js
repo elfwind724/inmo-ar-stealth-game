@@ -40,13 +40,16 @@ const patches={
     [17,232,293,720,.23,.015,6],[111,145,617,188,.43,.07,2],
     [130,114,1060,687,.13,.035],[219,135,824,307,.26,.045,2]
   ],
-  hit:[[0,48,1020,307,.48,.77],[3,58,470,179,.4,.19],
-       [11,72,1340,1610,.20,.028,2]],
-  bullseye:[[0,60,818,236,.49,.47],[8,80,880,1175,.25,.06],
-            [44,107,1319,1568,.32,.025,3],[86,132,1760,1825,.21,.015,3]]
+  // The contact attack is front-loaded and brighter than the release.
+  // Its softer pitch tail reinforces the result, never announces it late.
+  hit:[[0,11,2460,1370,.61,.17,.32],[0,39,1120,263,.58,.72,.48],
+       [0,51,538,164,.49,.11,.55],[5,70,1410,1730,.21,.028,1]],
+  bullseye:[[0,13,2930,1650,.62,.13,.30],[0,46,988,233,.66,.45,.50],
+            [0,72,1175,1568,.45,.04,.62],[18,99,1568,1760,.30,.025,2],
+            [61,144,1975,2093,.16,.015,3]]
 };
 const tintShift={sidearm:1.05,scatter:.94,stream:1.1,field:1,precision:.90};
-const peaks={sidearm:.59,scatter:.71,stream:.40,field:.56,precision:.67,hit:.35,bullseye:.43};
+const peaks={sidearm:.59,scatter:.71,stream:.40,field:.56,precision:.67,hit:.475,bullseye:.52};
 const pickMode=(id,m)=>m==='hit'||m==='bullseye'?m:id;
 
 // Public pure generator so the synthetic mix can be checked without WebAudio.
@@ -94,13 +97,38 @@ function monitor(src,amp,active,begin,end) {
   try{src.start(begin);src.stop(end);}catch{release();return false;}
   return true;
 }
+function contextCache(ctx) {
+  let cache=caches.get(ctx);
+  if(!cache){cache={sounds:new Map(),live:new Set(),beat:0,last:-1,lastKind:''};caches.set(ctx,cache);}
+  return cache;
+}
+function audioClip(ctx,cache,id,mode){
+  const key=id+':'+mode;
+  let clip=cache.sounds.get(key);
+  if(!clip){
+    const rate=Math.round(cap(finite(ctx.sampleRate,44100),8000,192000));
+    const pcm=renderPaint(id,rate,mode),buffer=ctx.createBuffer(1,pcm.length,rate);
+    buffer.getChannelData(0).set(pcm);
+    clip={buffer,seconds:pcm.length/rate};cache.sounds.set(key,clip);
+  }
+  return clip;
+}
+// Build only the selected colour's three tiny clips when the round begins
+// or a card changes. This never starts a source or resumes an audio context.
+export function preparePaint(ctx,kit){
+  if(!ctx?.createBuffer||!ctx.createBufferSource)return false;
+  try{
+    const cache=contextCache(ctx),id=idOf(kit);
+    for(const mode of ['pulse','hit','bullseye'])audioClip(ctx,cache,id,mode);
+    return true;
+  }catch{return false;}
+}
 function schedule(ctx,destination,kit,options,mode) {
   if(!ctx||!destination||(ctx.state && ctx.state!=='running')||!ctx.createGain)return false;
   const id=idOf(kit), key=pickMode(id,mode), opts=options||{};
   const gain=cap(finite(opts.gain,1),0,1.25);
   if(!gain || (opts.active?.size??0)>=32)return false;
-  let cache=caches.get(ctx);
-  if(!cache){cache={sounds:new Map(),live:new Set(),beat:0,last:-1,lastKind:''};caches.set(ctx,cache);}
+  const cache=contextCache(ctx);
   const active=opts.active||cache.live;
   if(active.size>=32)return false;
   const now=finite(ctx.currentTime,0);
@@ -113,15 +141,7 @@ function schedule(ctx,destination,kit,options,mode) {
   let started=false;
   try{
     if(ctx.createBuffer && ctx.createBufferSource){
-      const rate=Math.round(cap(finite(ctx.sampleRate,44100),8000,192000));
-      const cacheKey=id+':'+mode;
-      let clip=cache.sounds.get(cacheKey);
-      if(!clip){
-        const pcm=renderPaint(id,rate,mode);
-        const buffer=ctx.createBuffer(1,pcm.length,rate);
-        buffer.getChannelData(0).set(pcm);
-        clip={buffer,seconds:pcm.length/rate};cache.sounds.set(cacheKey,clip);
-      }
+      const clip=audioClip(ctx,cache,id,mode);
       const src=ctx.createBufferSource(), amp=ctx.createGain();
       src.buffer=clip.buffer;
       if(src.playbackRate)src.playbackRate.value=shift;

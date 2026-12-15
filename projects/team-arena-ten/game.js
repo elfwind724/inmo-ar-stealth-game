@@ -8,6 +8,7 @@ import {createUI} from './ui.js';
 import {createFX} from './fx.js';
 import {createBubbles} from './bubbles.js';
 import {createLoot} from './loot.js';
+import {createBuffs} from './buffs.js';
 import {createNameplates} from './nameplates.js';
 import {createHaptics} from './haptics.js';
 
@@ -45,7 +46,7 @@ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const bubbles=createBubbles(THREE,root,camera);
-const loot=createLoot(THREE,scene,LOADOUTS);
+const loot=createLoot(THREE,scene,LOADOUTS),buffs=createBuffs(THREE,scene);
 const names=createNameplates(THREE,root,camera), hap=createHaptics(window);
 const ui=createUI(root,{start,resume,retry,title,settings,equip});
 const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
@@ -106,13 +107,15 @@ function snapshot(extra={}){
   const targetBearing=lastBot?Math.atan2(Math.sin(targetAngle),Math.cos(targetAngle)):null;
   const targetDistance=lastBot?Math.hypot(lastBot.x-s.x,lastBot.z-s.z):null;
   const threat=Boolean(s?.bots.some(b=>b.hp>0&&b.windup>.14&&b.zoneRadius>0&&Number.isFinite(b.targetX)&&Math.hypot(s.x-b.targetX,s.z-b.targetZ)<b.zoneRadius));
+  const buff=mode==='playing'?s?.buff:null;
   return {
+    buffs:buff?[{id:buff.id,title:buff.name,remaining:buff.left,duration:buff.duration,color:buff.color}]:[],
     loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
     pickup:s?.pickup?LOADOUTS.find(k=>k.id===s.pickup.kit)?.name:null,
     bullseye:now<bullUntil, score:s?.score??0, impact:now<impactUntil?impact:null, arrival:now<arrivalUntil?arrival:null,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
     capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
-    remaining:s?.remaining??level.bots.length,cleared:s?.cleared??false,aim:s?.aim??false,
+    remaining:s?.remaining??paint.rosterSize(level,floor),cleared:s?.cleared??false,aim:s?.aim??false,
     nearExit:Boolean(s?.atExit??(s&&Math.hypot(s.x-level.exit[0],s.z-level.exit[1])<2.2)),
     bossHp:boss?.hp??0,bossMaxHp:boss?.maxHp??0,bossPhase:boss?.phase??0,bearing,threat,targetBearing,targetDistance,
     mobile:isTouch(),time:mode==='victory'?runStart+(s?.time??0):(s?.time??0),elapsed:runStart+(s?.time??0),
@@ -130,7 +133,10 @@ function setMode(nextMode,error){
 }
 function entry(f,seamless=false){
   if(contextLost){setMode('error','图形连接中断，请刷新此页面。');return;}
+  const carry=seamless&&arena?.state.buff?{...arena.state.buff}:null;
   opts.fov=70;opts.loadout=save.loadout;opts.dropSeed=save.dropSeed;floor=f;arena=createArena(LEVELS[floor],floor,opts);
+  buffs.reset(arena.state,LEVELS[floor],floor,save.dropSeed);
+  if(carry?.left>0)arena.state.buff=carry;
   if(world)world();
   world=buildWorld(THREE,scene,LEVELS[floor],floor);
   worldCleared=false;
@@ -207,7 +213,8 @@ function feedback(s){
     if(kind!=='miss')hap.play(kind,{enabled:save.haptics,reducedMotion:save.reducedMotion,mobile:isTouch()});
     const rank={miss:0,hurt:1,hit:2,bullseye:3,out:4};
     // A new confirmed player tag always supersedes an older round's toast.
-    if(now>=impactUntil||!impact||['hit','bullseye','out'].includes(kind)||rank[kind]>=rank[impact.kind]){
+    if(now>=impactUntil||!impact||kind==='miss'||['hit','bullseye','out'].includes(kind)||rank[kind]>=rank[impact.kind]){
+      if(kind==='miss'){bullUntil=0;delete root.dataset.impact;currentPulse=0;}
       const hit=out||badge||mark;
       impact={kind,id:++impactId,bonus:badge?.bonus??0,hp:hit?.hp,maxHp:hit?.maxHp,amount:hit?.amount};
       if(kind!=='miss'&&now-cameraBeatAt>80){
@@ -223,8 +230,8 @@ function feedback(s){
     if(e.bullseye&&!out){bullUntil=now+760;}
     if(out)bullUntil=0;
     if(p==='pickup'&&LOADOUTS.some(k=>k.id===e.kit)){opts.loadout=save.loadout=e.kit;persist();}
-    const msg=p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):p==='down'&&e.bullseye?'对手出局 · 胸牌 ＋'+(e.bonus??35):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':p==='miss'&&e.reason==='screen'?'隔断挡住彩弹':'';
-    if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:p==='pickup'?1700:680);}
+    const msg=p==='buff'?(e.name+' · '+Math.ceil(e.duration)+' 秒'):p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):p==='down'&&e.bullseye?'对手出局 · 胸牌 ＋'+(e.bonus??35):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':p==='miss'&&e.reason==='screen'?'隔断挡住彩弹':'';
+    if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:(p==='pickup'||p==='buff')?1700:680);}
     // These data flags only drive CSS game feedback and never intercept input.
     if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;
     if(p==='hit'||p==='down'||p==='hurt')currentPulse=performance.now()+130;
@@ -249,6 +256,7 @@ function loop(t){
     opts.mobile=isTouch();
     arena.step(dt,moves);
     const s=arena.state;
+    buffs.update(s,save.reducedMotion);
     feedback(s);
     cameraPose(s,dt);
     if(currentPulse&&t>=currentPulse){delete root.dataset.impact;currentPulse=0;}

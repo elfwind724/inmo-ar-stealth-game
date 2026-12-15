@@ -33,6 +33,14 @@ const paths = {
 };
 const icon = (k,cls='') => '<svg class="at-ic '+cls+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+paths[k]+'</svg>';
 
+// A single sports bonus can be active. Game time, not the wall clock, drives
+// the countdown, so pausing, retries and refreshing a perk stay in sync.
+const buffTypes={
+  speed:{glyph:'go',name:'疾跑',color:'#c5ff56',duration:10},
+  shield:{glyph:'shield',name:'护盾',color:'#66e3ff',duration:9},
+  refill:{glyph:'reload',name:'快充',color:'#ffbc53',duration:12}
+};
+
 /* An original dusk poster, not a model of an actual workplace. Every row of
    cyan or amber panes is a stage of the virtual office tournament. */
 function towerArt(){
@@ -161,9 +169,21 @@ function hud(){
         <div class="at-meter at-health" aria-label="剩余护盾">${icon('shield')}<strong>100</strong><i><s></s></i></div>
         <div class="at-meter at-cell" aria-label="彩量">${icon('energy')}<strong>18</strong><i><s></s></i></div>
       </div>
+      <div class="at-buffs" role="list" aria-label="限时加成" aria-live="off" hidden>
+        <div class="at-buff" role="listitem" hidden>
+          <span class="at-buff-dial" aria-hidden="true">
+            <svg class="at-buff-ring" viewBox="0 0 32 32" fill="none" stroke-width="2.75">
+              <circle cx="16" cy="16" r="14" stroke="#effaff38"/>
+              <circle class="at-buff-progress" cx="16" cy="16" r="14" pathLength="100" stroke="currentColor" stroke-linecap="round" stroke-dasharray="100 100" transform="rotate(-90 16 16)"/>
+            </svg>
+            ${Object.values(buffTypes).map(t=>icon(t.glyph,'at-buff-'+t.glyph)).join('')}
+          </span>
+          <b></b><time aria-live="off"></time>
+        </div>
+      </div>
+      <div class="at-streak" hidden></div>
     </div>
     <div class="at-boss" hidden><div><span>老板挑战赛</span><b></b></div><i><s></s></i></div>
-    <div class="at-streak" hidden></div>
     <div class="at-ret" aria-hidden="true"><div><i></i><i></i><i></i><i></i><b></b></div></div>
     <div class="at-hitmark" aria-hidden="true">
       <svg viewBox="0 0 64 64" fill="none" stroke-linecap="square">
@@ -264,7 +284,9 @@ function settingsPage(d){
     <small class="at-haptic-help">${d.hapticSupported?'支持的触屏设备在命中和出局时短振。':'此浏览器未开放振动，仍显示命中提示。'} 减少动态效果会关闭硬件振动。</small>
     <label class="at-switch">轻微画面震动<input type="checkbox" role="switch" data-opt="cameraPulse" ${d.cameraPulse===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
-    <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。近处装备卡可按 E 或点「拾取」换装。脚下出现彩圈时，及时移开。</p>
+    <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。<br>
+      <b>彩弹器</b>　靠近后按 E 或点「拾取」换装。<br>
+      <b>限时加成</b>　走近发光道具自动拾取。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
   </div>`;
 }
 function lobby(d){
@@ -345,6 +367,29 @@ export function createUI(root, callbacks={}){
   const hitLabels={hit:['HIT',''],out:['OUT','对手出局'],hurt:['','队服染色']};
   let lastPulse=null, alternate=false;
   let state={sensitivity:1, reducedMotion:false, sound:true, haptics:true, cameraPulse:true}, mode='', sub='', dead=false;
+  const buffs=q('.at-buffs'), buff=q('.at-buff'), buffName=q('.at-buff b'),
+    buffTime=q('.at-buff time'), buffArc=q('.at-buff-progress');
+  function setBuffs(active){
+    if(dead)return;
+    const a=Array.isArray(active)?active[0]:active;
+    const remaining=Number(a?.remaining??a?.left);
+    const present=mode==='playing'&&Number.isFinite(remaining)&&remaining>0&&Object.hasOwn(buffTypes,a?.id);
+    visible(buffs,present);visible(buff,present);
+    if(!present)return;
+    const def=buffTypes[a.id], title=String(a.title||a.name||def.name);
+    const duration=Number(a.duration)>0?Number(a.duration):def.duration;
+    const seconds=Math.ceil(remaining);
+    const color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:def.color;
+    if(buff.dataset.id!==a.id)buff.dataset.id=a.id;
+    value(buff,'--bonus',color);
+    flag(buff,'data-ending',remaining<=3);
+    text(buffName,title);
+    text(buffTime,seconds+'s');
+    const label=title+'，剩余 '+seconds+' 秒';
+    if(buff.getAttribute('aria-label')!==label)buff.setAttribute('aria-label',label);
+    // Quantize the SVG path to visible increments without restarting animations.
+    value(buffArc,'stroke-dashoffset',String(100-Math.ceil(100*clamp(remaining/duration,0,1))));
+  }
   // The frame snapshot owns all timeouts. A new impact id restarts the tick
   // without forcing layout or allocating any new nodes below the HUD.
   function impactCue(d){
@@ -412,10 +457,11 @@ export function createUI(root, callbacks={}){
         root.querySelector('canvas')?.focus?.({preventScroll:true});
       }
       update(state);
-    } else draw(keyboard);
+    } else {setBuffs(null);state.buffs=null;draw(keyboard);}
   }
   function update(d={}){
     if(dead||mode!=='playing')return;
+    if(Object.hasOwn(d,'buffs'))setBuffs(d.buffs);
     const e=hudEls;
     const mobile=!!d.mobile, cleared=!!d.cleared, ready=cleared&&d.nearExit;
     const health=clamp(d.health??100,0,100), cap=Math.max(1,Number(d.capacity)||18), energy=clamp(d.energy??cap,0,cap);
@@ -463,11 +509,12 @@ export function createUI(root, callbacks={}){
       const cue=d.floor===10?'领取奖励':'使用电梯';
       text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往电梯':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
     }
-    const opening=d.floor===1&&d.time<10&&!cleared&&!danger&&!msg&&!pickup&&!kind;
+    const opening=d.floor===1&&d.time<12&&!cleared&&!danger&&!msg&&!pickup&&!kind;
     visible(e.hint,opening);
     if(opening){
       const auto=kit==='stream'||kit==='field';
-      if(d.time>6){text(e.hint,'看胸牌上方的护盾条 · 出局会掉装备卡');return;}
+      if(d.time>9){text(e.hint,'走近发光道具 · 自动获得限时加成');return;}
+      if(d.time>6){text(e.hint,'看头顶护盾条 · 出局有机会掉落彩弹器');return;}
       text(e.hint,mobile?(auto?'左侧移动 · 按住连发键滑动转向':'左侧移动 · 右侧转向 · 点按发射'):(auto?'WASD 移动 · 左键连发 · 按住右键精瞄':'WASD 移动 · 左键点发 · 按住右键精瞄'));
     }
   }
@@ -526,5 +573,5 @@ export function createUI(root, callbacks={}){
     panel.removeEventListener('load',artReady,true);panel.removeEventListener('error',artReady,true);
     wrap.remove();
   }
-  return {show,update,destroy};
+  return {show,update,setBuffs,destroy};
 }

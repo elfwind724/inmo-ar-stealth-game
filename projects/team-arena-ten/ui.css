@@ -111,6 +111,7 @@
 .at-guide p{line-height:1.85;font-size:14px}
 .at-guide small,.at-rule{font-size:13px;color:#adc6f4;line-height:1.7}
 .at-rule{margin-top:16px!important}
+.at-rule b{color:var(--acid)}
 .at-slide,.at-switch{display:flex;align-items:center;min-height:clamp(47px,7.2vh,65px);gap:1em;border-bottom:1px solid #b2d6ff4d;font-size:clamp(14px,1.3vw,17px);font-weight:700;cursor:pointer}
 .at-slide input{width:43%;min-height:40px;margin-left:auto;accent-color:var(--acid);cursor:pointer;touch-action:none}
 .at-slide output{width:3em;text-align:right;color:var(--acid)}
@@ -153,7 +154,29 @@
 .at-boss div{display:flex;justify-content:space-between;gap:6px;margin-bottom:.45em}
 .at-boss b{color:#ffb799}
 .at-boss i{color:#ff735e;mask-image:repeating-linear-gradient(to right,#000 0 calc(33.33% - 2px),transparent calc(33.33% - 2px) 33.33%)}
-.at-streak{position:absolute;left:calc(var(--safe-l) + var(--edge));top:calc(var(--safe-t) + var(--edge) + 7.2em);padding:.32em 1em .32em .68em;background:var(--acid);color:var(--ink);transform:skewX(-8deg)}
+.at-streak{padding:.32em 1em .32em .68em;background:var(--acid);color:var(--ink);transform:skewX(-8deg);margin-left:2px}
+/* Keep the active bonus with the player's meters, clear of the right thumb
+   and central play area. Icon + name + clock remain legible without color. */
+.at-buffs,.at-buffs *{pointer-events:none}
+.at-buff{
+  display:grid;grid-template-columns:2em minmax(0,1fr) auto;align-items:center;
+  gap:.43em;padding:.2em .85em .2em .35em;min-width:9.1em;max-width:12em;
+  color:var(--bonus);background:#071433ec;border-left:3px solid currentColor;
+  font-size:clamp(13px,1.6vmin,18px);font-weight:850;line-height:1.1;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+}
+.at-buff-dial{width:2em;height:2em;display:grid;place-items:center}
+.at-buff-ring,.at-buff-dial .at-ic{grid-area:1/1}
+.at-buff-ring{height:100%;width:100%}
+.at-buff-dial .at-ic{display:none;width:1.23em;height:1.23em;stroke-width:2.4}
+.at-buff[data-id=speed] .at-buff-go,.at-buff[data-id=shield] .at-buff-shield,
+.at-buff[data-id=refill] .at-buff-reload{display:block}
+.at-buff b{font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-buff time{
+  min-width:2.18em;padding:.18em .2em;color:var(--paper);text-align:center;
+  font:900 1.06em/1 var(--head);font-variant-numeric:tabular-nums;letter-spacing:.02em;
+}
+.at-buff[data-ending] time{background:var(--bonus);color:#06112c;border-radius:2px}
 .at-ret,.at-hitmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--ret);filter:drop-shadow(0 1px 2px #051027) drop-shadow(0 0 1px #07122f)}
 .at-ret div{position:relative;display:grid;place-items:center;width:28px;height:28px;transition:transform .11s}
 .at-ret i,.at-ret b{position:absolute;display:block;background:currentColor}
@@ -222,7 +245,7 @@
   .at-bars{min-width:150px;max-width:none}
   .at-meter{padding:.22em .65em .22em .44em}
   .at-meter strong{font-size:1.12em}
-  .at-streak{top:calc(var(--safe-t) + var(--edge) + 81px)}
+  .at-buff{font-size:12px;max-width:146px;min-width:108px;padding-block:1px}
   .at-hint{bottom:calc(var(--safe-b) + 16px)}
 }
 @media (max-width:780px){
@@ -593,10 +616,15 @@
     left:50%;max-width:87vw;width:max-content;top:calc(var(--safe-t) + var(--edge) + 111px)
   }
   .at-arrival span{font-size:12px}
+  .at-stage:has(.at-buffs:not([hidden])):has(.at-streak:not([hidden]))~.at-arrival{
+    top:calc(var(--safe-t) + var(--edge) + 133px)
+  }
 }
 @media(max-height:460px) and (orientation:portrait){
   .at-arrival span{display:none}
   .at-hud .at-arrival,.at-hud .at-boss:not([hidden])~.at-arrival{top:calc(var(--safe-t) + var(--edge) + 89px)}
+  .at-hud:has(.at-arrival:not([hidden])) .at-buffs:not([hidden])~.at-streak{display:none}
+  .at-hud .at-stage:has(.at-buffs:not([hidden]))~.at-arrival:not([hidden]){top:calc(var(--safe-t) + var(--edge) + 109px)}
 }
 @media(max-height:310px){.at-hud .at-arrival{display:none}}
 .at-hud .at-arrival[hidden],.at-hud .at-callout[hidden],.at-hud .at-bull[hidden]{display:none!important}

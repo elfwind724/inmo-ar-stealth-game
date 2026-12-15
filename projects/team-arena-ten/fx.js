@@ -1,4 +1,4 @@
-import {FEEL,playPaint,playPaintHit} from './paintfeel.js';
+import {FEEL,playPaint,playPaintHit,preparePaint} from './paintfeel.js';
 // Recreational paint-tag art. All shapes, motion, and sounds are generated here.
 // Baked vertex colours keep the team players legible across all ten palettes.
 const TAU = Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -411,6 +411,11 @@ function makeArt(T,own) {
 function soundKit(){
   let ac=null,bus=null,enabled=true,dead=false,nextBeat=0,step=0,warningAt=0,damageAt=0;
   const active=new Set();
+  let selected='field';
+  function prime(kit){
+    selected=kit||'field';
+    if(enabled&&!dead&&ac)preparePaint(ac,selected);
+  }
   function soundOn(value){
     enabled=Boolean(value);
     if(bus)bus.gain.setTargetAtTime(enabled?.57:0,ac.currentTime,.015);
@@ -421,10 +426,11 @@ function soundKit(){
       if(!ac){
         const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
         if(!Audio)return;
-        ac=new Audio();
+        try{ac=new Audio({latencyHint:'interactive'});}catch{ac=new Audio();}
         bus=ac.createGain();bus.gain.value=.57;bus.connect(ac.destination);
       }
       if(ac.state!=='running')ac.resume()?.catch(()=>{});
+      prime(selected);
     }catch{/* Sound is optional; the visual timing cues are always available. */}
   }
   function tone(from,to,seconds,amp,wave='sine',delay=0){
@@ -441,11 +447,13 @@ function soundKit(){
     voice.onended=()=>{active.delete(voice);voice.disconnect();env.disconnect();};
     voice.start(t);voice.stop(t+seconds+.014);
   }
-  function event(type,kit){
+  function event(type,kit,confirmed=false){
     if(!enabled||!ac||ac.state!=='running')return;
     switch(type){
-      case 'pulse':playPaint(ac,bus,kit,{active,gain:.94});break;
-      case 'hit':case 'bullseye':playPaintHit(ac,bus,kit,{active,bullseye:type==='bullseye',gain:.97});break;
+      case 'pulse':playPaint(ac,bus,kit,{active,gain:confirmed?.58:.94});break;
+      case 'hit':case 'bullseye':playPaintHit(ac,bus,kit,{active,bullseye:type==='bullseye',gain:1.05});break;
+      case 'buff':
+        tone(659,784,.109,.062);tone(988,1175,.151,.055,'sine',.061);break;
       case 'down':tone(587,783,.113,.104);tone(880,1175,.18,.12,'sine',.068);break;
       case 'warning':
         if(ac.currentTime<warningAt)break;
@@ -484,7 +492,7 @@ function soundKit(){
     for(const v of active){try{v.stop();}catch{/* already stopped */}}
     active.clear();bus?.disconnect();ac?.close()?.catch(()=>{});ac=bus=null;
   }
-  return {soundOn,unlock,event,score,dispose};
+  return {soundOn,unlock,event,score,prime,dispose};
 }
 
 export function createFX(T,scene,camera){
@@ -550,6 +558,43 @@ export function createFX(T,scene,camera){
   }
   const meter=mesh(rig,own(new T.BoxGeometry(.076,.008,.002)),basic(mint,{fog:false}));
   meter.position.set(0,.012,.186);
+  // Small four-point glints on the colour display acknowledge a bonus,
+  // without masking the centre marker or repeating the HUD countdown.
+  const glintShape=new T.Shape();
+  for(let j=0;j<8;j++){
+    const d=j%2?.32:1,a=j*TAU/8;
+    if(!j)glintShape.moveTo(d,0);else glintShape.lineTo(d*Math.cos(a),d*Math.sin(a));
+  }
+  glintShape.closePath();
+  const glintGeo=own(new T.ShapeGeometry(glintShape)),bonus=group(rig,'TAG · bonus collected');
+  const glints=[-1,0,1].map(side=>{
+    const star=mesh(bonus,glintGeo,basic(white,{transparent:true,depthWrite:false,fog:false,side:T.DoubleSide}));
+    star.position.set(.04*side,side?.008:.028,.003);star.visible=false;star.scale.setScalar(.014);return star;
+  });
+  let bonusLife=0;
+  bonus.visible=false;
+  function pickupGlint(dt,events,reduced,buff){
+    bonusLife=Math.max(0,bonusLife-dt);
+    for(const e of events||[])if(e.type==='buff'){
+      const paint=e.color??buff?.color;
+      const tint=(Number.isInteger(paint)||/^#[a-f\d]{6}$/i.test(paint))?
+        paint:({speed:0xc5ff56,shield:0x66e3ff,refill:0xffbc53}[e.kind]??mint);
+      bonusLife=.52;
+      for(const star of glints)star.material.color.set(tint);
+    }
+    bonus.visible=bonusLife>0;
+    for(const star of glints)star.visible=bonus.visible;
+    if(!bonus.visible)return;
+    const u=1-bonusLife/.52;
+    bonus.position.set(0,.055,meter.position.z+.016);bonus.rotation.x=meter.rotation.x;
+    for(let i=0;i<3;i++){
+      const star=glints[i];
+      star.material.opacity=Math.min(1,bonusLife*5.7);
+      star.position.y=(i===1?.024:.009)+(reduced?0:.017*u);
+      star.scale.setScalar((i===1?.022:.014)*(reduced?1:1+.22*Math.sin(u*9-i)));
+      star.rotation.z=reduced?0:.32*Math.sin(u*5+i);
+    }
+  }
   const charger=mesh(rig,art.view.charger,shell);
   charger.position.set(0,.014,-.211);charger.scale.setScalar(.54);
   const light=mesh(rig,own(new T.OctahedronGeometry(.018)),basic(mint,{fog:false}));
@@ -559,7 +604,7 @@ export function createFX(T,scene,camera){
   }));
   glow.position.set(0,.014,-.309);
   const plate=own(new T.CircleGeometry(1,20)),ring=own(new T.RingGeometry(.92,1,40)),
-    rim=own(new T.RingGeometry(.965,1,40)),flashGeo=own(new T.OctahedronGeometry(.9,1));
+    rim=own(new T.RingGeometry(.965,1,40));
   const shadowMat=basic(0x121534,{transparent:true,opacity:.34,depthWrite:false});
   const zoneMat=basic(0xffbc38,{transparent:true,opacity:.19,depthWrite:false});
   const targetMat=basic(0xffbc38),borderMat=basic(0xffdc83),dangerMat=basic(0xff66b4);
@@ -588,6 +633,15 @@ export function createFX(T,scene,camera){
     if(i%2===0)stampPoints.push(...pos(a-.09,r+dr+.021),...pos(a+.048,r+dr+.031),...pos(a-.087,r+dr+.117));
   }
   stampGeo.setAttribute('position',new T.Float32BufferAttribute(stampPoints,3));
+  // The rim is an irregular, open-centred stain. It hugs the fabric and
+  // never puts a bright volume in front of the pigment or the avatar.
+  const wetGeo=own(new T.RingGeometry(.79,1,72));
+  const edge=wetGeo.attributes.position;
+  for(let i=0;i<edge.count;i++){
+    const x=edge.getX(i),y=edge.getY(i),angle=Math.atan2(y,x);
+    const radius=.098+.009*Math.sin(7*angle)+.006*Math.cos(11*angle);
+    edge.setXYZ(i,x*radius,y*radius*.86,0);
+  }
   const botPool=[];
   function flat(parent,g,mat,height){
     const m=mesh(parent,g,mat);m.rotation.x=-Math.PI/2;m.position.y=height;return m;
@@ -608,15 +662,16 @@ export function createFX(T,scene,camera){
       calf:mesh(body,art.bots.scout.calf,color),shoe:mesh(body,art.bots.scout.shoe,color)
     }));
     const marks=Array.from({length:6},(_,i)=>{
-      const m=mesh(bib,art.stain,basic(blue));m.name='TAG · paint';
+      const m=mesh(bib,art.stain,basic(blue,{fog:false}));m.name='TAG · paint';
       m.visible=false;m.position.set([- .073,.098,-.098,.056,.021,-.017][i],[.025,-.137,-.121,.095,-.03,-.17][i],.161+i*.0026);
       m.rotation.z=i*1.31;m.scale.setScalar(i===0?1.06:i===1?.93:.71);
       return m;
     });
-    const stamp=mesh(bib,stampGeo,basic(mint,{transparent:true,depthWrite:false,side:T.DoubleSide}));
+    const stamp=mesh(bib,stampGeo,basic(mint,{transparent:true,depthWrite:false,side:T.DoubleSide,fog:false}));
     stamp.name='TAG · paint badge splash';stamp.position.set(0,-.052,.201);stamp.visible=false;
     const shadow=flat(main,plate,shadowMat,.028);
-    const flash=mesh(body,flashGeo,basic(0xfff5d6,{transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+    const wet=mesh(bib,wetGeo,basic(0xfffdeb,{transparent:true,depthWrite:false,side:T.DoubleSide,fog:false}));
+    wet.name='TAG · wet rim';wet.visible=false;wet.renderOrder=3;stamp.renderOrder=2;
     const cue=mesh(body,ring,targetMat);cue.position.z=.035;
     const focus=group(origin,'TAG · lock field');
     const ground=flat(focus,plate,zoneMat,.033);
@@ -631,7 +686,7 @@ export function createFX(T,scene,camera){
     for(const node of [track,recovery,dock])node.scale.setScalar(.155);
     track.position.set(-.245,.145,.336);recovery.position.set(-.245,.145,.344);dock.position.set(-.245,.22,.366);
     cue.position.set(0,.005,.28);source.position.set(.23,-.015,.431);
-    const slot={main,body,bib,hull,hoops,legs,marks,stamp,shadow,flash,cue,focus,ground,outer,inner,source,color,track,recovery,dock,
+    const slot={main,body,bib,hull,hoops,legs,marks,stamp,shadow,wet,cue,focus,ground,outer,inner,source,color,track,recovery,dock,
       type:null,lastWindup:0,lastHp:0,flashLife:0,oldPhase:1};
     botPool.push(slot);return slot;
   }
@@ -750,15 +805,17 @@ export function createFX(T,scene,camera){
   let ballIndex=0,contactCount=0,frame=0,lastKit=null,quiet=false;
   function sendBead(from,to,id,tint,target,petal=-1){
     const p=airborne[ballIndex++%airborne.length],look=style[id]||style.field;
-    p.from.copy(from);p.to.copy(to);p.id=id;p.look=look;p.color=tint;p.target=target;
+    p.from.copy(from);p.to.copy(to);p.id=id;p.look=look;p.color=tint;
+    p.confirmed=!!target;
+    if(target)target.getWorldPosition(p.to);
     p.right.set(1,0,0).applyQuaternion(camera.quaternion);
     p.up.set(0,1,0).applyQuaternion(camera.quaternion);
-    p.forward.copy(to).sub(from);p.distance=p.forward.length();p.forward.normalize();
-    p.life=Math.max(.086,look.travel*clamp(.68+p.distance*.042,.75,1.36));
+    p.forward.copy(p.to).sub(from);p.distance=p.forward.length();p.forward.normalize();
+    p.life=p.confirmed?.054:Math.max(.086,look.travel*clamp(.68+p.distance*.042,.75,1.36));
     p.petal=petal;p.age=0;p.phase=contactCount*2.39996;
     p.fresh=true;
   }
-  function floatPaint(dt,reduced,mobile){
+  function floatPaint(dt,reduced){
     let n=0;
     function place(pos,r,c){
       dummy.position.copy(pos);dummy.scale.setScalar(r);dummy.updateMatrix();
@@ -767,28 +824,23 @@ export function createFX(T,scene,camera){
     dummy.quaternion.identity();
     for(const p of airborne){
       if(!p.life)continue;
-      if(reduced){p.life=0;p.target=null;continue;}
-      // Present the first near-field bead even if the first animation frame
-      // lands late. The badge owns the arriving splash while its wearer moves.
-      p.age+=p.fresh?Math.min(.009,dt):dt;p.fresh=false;
-      if(p.target?.visible)p.target.getWorldPosition(p.to);
+      if(reduced){p.life=0;continue;}
+      // A confirmed contact is already scored. Draw its whole broken trail
+      // on that frame, then let it fade in place. Never play a later, second
+      // impact, or chase somebody who has already moved beyond the contact.
+      p.age+=p.fresh?(p.confirmed?0:Math.min(.009,dt)):dt;p.fresh=false;
       const time=clamp(p.age/p.life,0,1),f=time*(.33+.67*time),look=p.look,petal=p.petal>=0;
-      if(f>=1){
-        if(p.target?.visible){
-          spray(p.to.x,p.to.y,p.to.z,p.color,mobile?3:5);
-          wave(p.to.x,p.to.y,p.to.z,p.color,petal?.12:.21,.122);
-        }
-        p.life=0;p.target=null;continue;
-      }
+      if(time>=1){p.life=0;continue;}
       const tails=petal?0:look.trail,dist=Math.min(1,p.distance*.48);
       for(let i=0;i<=tails;i++){
-        const u=f-i*(p.id==='precision'?.085:.117);
+        const u=p.confirmed?.963*Math.pow(.083,i/Math.max(1,tails)):f-i*(p.id==='precision'?.085:.117);
         if(u<0)break;
         const arc=4*u*(1-u)*dist,spin=p.phase+u*TAU;
         const x=petal?.108*Math.cos(p.petal*Math.PI*.25):p.id==='stream'?Math.cos(spin)*look.bend:look.bend;
         const y=petal?.108*Math.sin(p.petal*Math.PI*.25):look.arc+(p.id==='stream'?Math.sin(spin)*look.bend:0);
         v2.copy(p.from).lerp(p.to,u).addScaledVector(p.right,x*arc).addScaledVector(p.up,y*arc);
-        const r=look.r*(petal?.68:1)*clamp(.19+u*p.distance*.31,.18,1.64)*Math.pow(.59,i);
+        const fade=p.confirmed?(1-time)*(.5+.055*i):Math.pow(.59,i);
+        const r=look.r*(petal?.68:1)*clamp(.19+u*p.distance*.31,.18,1.64)*fade;
         place(v2,r,p.color);
         if(!i){
           v2.addScaledVector(p.forward,-.77*r).addScaledVector(p.right,-.32*r).addScaledVector(p.up,.34*r);
@@ -855,10 +907,11 @@ export function createFX(T,scene,camera){
   let aim=0,pulse=0,tilt=0,walk=0,walkAmt=0,dead=false,disposed=false;
   function reset(s){
     aim=0;pulse=0;tilt=0;walk=0;walkAmt=0;dead=false;rig.visible=true;
-    for(const p of airborne){p.life=0;p.target=null;}
+    for(const p of airborne)p.life=0;
     balls.visible=false;balls.count=0;ballIndex=0;contactCount=0;frame=0;lastKit=s.loadout;quiet=false;
+    bonusLife=0;bonus.visible=false;for(const star of glints)star.visible=false;
     sleeveCursor=0;for(const mark of sleeveMarks)mark.visible=false;
-    selectKit(s.loadout);
+    selectKit(s.loadout);audio.prime(s.loadout);
     for(const a of [...streaks,...ripples]){a.node.visible=false;a.life=0;}
     for(const a of sparkState)a.life=0;
     sparks.visible=false;sparks.count=0;mist.visible=false;mist.count=0;
@@ -872,8 +925,8 @@ export function createFX(T,scene,camera){
       slot.lastWindup=0;slot.oldPhase=1;slot.cue.visible=slot.source.visible=false;
       slot.track.visible=slot.recovery.visible=slot.dock.visible=false;
       slot.tagTime=0;slot.markCursor=0;slot.stride=0;slot.gait=0;slot.swing=null;slot.nextFoot=0;slot.heading=null;
-      slot.since=10;slot.amount=0;slot.before=0;slot.strong=false;slot.dir=1;
-      slot.bib.position.set(0,0,0);slot.bib.rotation.set(0,0,0);slot.stamp.visible=false;
+      slot.since=10;slot.amount=0;slot.strong=false;slot.dir=1;
+      slot.bib.position.set(0,0,0);slot.bib.rotation.set(0,0,0);slot.stamp.visible=slot.wet.visible=false;
       slot.lastMark=null;slot.paintedAt=-1;slot.arrival=-1;slot.response=1;
       for(const mark of slot.marks)mark.visible=false;
       if(!b)continue;
@@ -886,7 +939,6 @@ export function createFX(T,scene,camera){
         leg.thigh.geometry=model.thigh;leg.calf.geometry=model.calf;leg.shoe.geometry=model.shoe;
       }
       slot.hoops.rotation.set(0,0,0);
-      slot.flash.visible=false;
       slot.type=b.type;slot.color.color.setHex(0xffffff);
       slot.main.position.set(b.x,0,b.z);
       slot.body.position.set(0,b.y??1.45,0);
@@ -902,28 +954,27 @@ export function createFX(T,scene,camera){
     node.quaternion.setFromUnitVectors(downAxis,joint.normalize());
   }
   function posture(s,b,t,dt,windup,recovering,reduced){
-    // Only this player briefly holds the contact pose. Simulation, camera,
-    // movement and input remain continuous, including rapid successive tags.
-    const age=s.since, tagged=b.hp<=0, key=s.strong||tagged;
-    const hold=key?.034:.017, k=Math.max(0,age-hold), power=(key?1:.73)*s.response;
-    const freeze=age<hold&&!reduced;
-    const f=clamp(k/.064,0,1), ease=f*f*(3-2*f),decay=Math.max(0,k-.064);
-    const bounce=(s.before+(power-s.before)*ease)*Math.exp(-8.6*decay)*Math.cos(14*decay);
-    s.amount=reduced||age>.64?0:bounce;
-    const kick=s.amount, sway=kick*s.dir;
-    const shuffle=reduced?0:Math.sin(Math.PI*clamp((k-.021)/.334,0,1))**2 * power;
-    const life=clamp(age/(key?.304:.191),0,1);
-    // The new pigment spreads on the cloth, then dries to its permanent
-    // footprint. A subsequent mark never leaves the earlier one mid-animation.
+    // The contact pose, bright rim and colour all start on the first render
+    // of a confirmed hit, independent of dt. No delayed wind-up or hit-stop.
+    const age=s.since,tagged=b.hp<=0,key=s.strong||tagged;
+    const power=(key?1:.77)*s.response;
+    const decay=Math.max(0,age-.022);
+    s.amount=reduced||age>.45?0:power*Math.exp(-12*decay)*Math.cos(19*decay);
+    const kick=s.amount,sway=kick*s.dir;
+    const shuffle=reduced?0:Math.sin(Math.PI*clamp(age/.28,0,1))**2*power;
+    const life=clamp(age/(key?.193:.133),0,1);
     if(s.lastMark&&age<.4){
-      const ink=reduced?1:1-.54*Math.exp(-23*age)*Math.cos(38*age);
-      s.lastMark.scale.setScalar(s.lastMark.userData.footprint*ink);
+      const pigment=reduced?1:1+.41*Math.max(0,1-age/.133)**2;
+      s.lastMark.scale.setScalar(s.lastMark.userData.footprint*pigment);
     }
-    s.stamp.visible=life<1;
+    s.stamp.visible=s.wet.visible=!!s.lastMark&&life<1;
     if(s.stamp.visible){
-      const size=reduced?.63:(key?1.31:.95)*(.58+.53*(1-(1-life)**3));
-      s.stamp.scale.set(size,size*.86,1);s.stamp.material.opacity=(reduced?.52:1)*Math.min(1,(1-life)*1.9);
-      s.stamp.rotation.z=s.dir*(reduced?0:.101*life);
+      const size=(key?1.14:.96)*(reduced?.83:1+.18*(1-life));
+      s.stamp.scale.set(size,size*.86,1);s.stamp.material.opacity=(reduced?.77:1)*Math.min(1,(1-life)*1.7);
+      s.stamp.rotation.z=s.dir*(reduced?0:.17*life);
+      s.wet.rotation.z=s.lastMark.rotation.z;
+      s.wet.scale.setScalar(s.lastMark.scale.x);
+      s.wet.material.opacity=(reduced?.78:1)*Math.min(1,(1-life)*1.55);
     }
     s.since=Math.min(10,age+dt);
     // Anchors and swing endpoints live in arena space, not in the torso.
@@ -1020,7 +1071,6 @@ export function createFX(T,scene,camera){
       l.shoe.rotation.set(air?arc*.24*(1-2*l.phase):0,wrap(l.angle-yaw),0,'YXZ');
       l.shoe.userData.planted=!air;
     }
-    if(freeze)return;
     s.hoops.visible=true;
     const outAge=1.28-s.tagTime, salute=tagged?clamp((outAge-.09)/.198,0,1):0;
     const rest=recovering?.34:windup?-.56*windup:-.055+.125*stride;
@@ -1053,12 +1103,10 @@ export function createFX(T,scene,camera){
       s.body.rotation.y=Math.atan2(state.x-b.x,state.z-b.z);
       s.body.rotation.z=0;
       posture(s,b,t,dt,u,recovering,reduced);
-      s.flash.visible=flash>0;
-      if(s.flash.visible){
-        s.flash.scale.set(.34,.35,.26);s.flash.position.z=.122;
-        s.flash.material.opacity=flash*(reduced?.17:.44);
-      }
-      s.color.color.setRGB((recovering?.72:1)+u*.27+flash*.44,1-u*.20+flash*.4,(recovering?1.12:1)-u*.32+flash*.37);
+      // Keep the people recognisable. Only the dye and rim get full
+      // brightness; the cloth has a much quieter, non-flashing response.
+      const wash=reduced?0:.074*flash;
+      s.color.color.setRGB((recovering?.72:1)+u*.27+wash,1-u*.20+wash,(recovering?1.12:1)-u*.32+wash);
       if(phase!==s.oldPhase){
         wave(b.x,b.y,b.z,gold,r*2.05,.39);
         if(!reduced)confetti(b.x,b.y,b.z,16,2.8,[pink,gold,white]);
@@ -1137,7 +1185,7 @@ export function createFX(T,scene,camera){
     const reduced=!!opts.reducedMotion;
     const moving=Number.isFinite(dt)?clamp(dt,0,.15):0;
     frame++;
-    if(s.loadout!==lastKit){pulse=0;lastKit=s.loadout;}
+    if(s.loadout!==lastKit){pulse=0;lastKit=s.loadout;audio.prime(s.loadout);}
     if(reduced&&!quiet){
       for(const item of inkSpecks)item.age=1;
       for(const item of drops)item.ttl=0;
@@ -1147,6 +1195,17 @@ export function createFX(T,scene,camera){
     quiet=reduced;
     if(s.events?.some(e=>e.type==='pulse')){pulse=1;contactCount++;}
     view(moving,s,input,reduced);
+    pickupGlint(moving,s.events,reduced,s.buff);
+    // A miss can immediately follow a centre mark. Leave all dry colour
+    // intact while retiring the prior splash, even on the fastest card.
+    if(s.events?.some(e=>e.type==='miss')&&!s.events.some(e=>e.type==='hit')){
+      for(const slot of botPool)if(slot.lastMark){
+        slot.lastMark.scale.setScalar(slot.lastMark.userData.footprint);
+        slot.lastMark=null;slot.stamp.visible=slot.wet.visible=false;
+      }
+      for(const p of airborne)if(p.confirmed)p.life=0;
+      for(const d of drops)d.ttl=0;
+    }
     for(const e of s.events||[]){
       const actor=botPool[e.index??e.bot?.index??s.bots.indexOf(e.bot)];
       if(!actor)continue;
@@ -1170,8 +1229,10 @@ export function createFX(T,scene,camera){
             mark.position.y=clamp(.74*(e.y-wearer.y)/actor.size+.26*mark.position.y,-.174,.042);
           }
         }
-        actor.stamp.position.set(mark.position.x,mark.position.y,.201);
-        actor.lastMark=mark;actor.since=0;actor.before=Math.max(.17,actor.amount*.71);actor.strong=!!e.bullseye;
+        actor.stamp.position.set(mark.position.x,mark.position.y,.188);
+        actor.wet.position.set(mark.position.x,mark.position.y,.184);
+        actor.wet.material.color.setHex(e.bullseye?0xcaff74:0xfffdec);
+        actor.lastMark=mark;actor.since=0;actor.strong=!!e.bullseye;
         actor.dir=Math.abs(mark.position.x)>.035?Math.sign(mark.position.x):actor.markCursor%2?1:-1;
         actor.stamp.material.color.setHex(e.bullseye?0x54fff1:(e.paint??mint));
       }
@@ -1181,7 +1242,7 @@ export function createFX(T,scene,camera){
     for(const e of s.events||[]){
       const {type,x,y,z,bot}=e;
       const kit=e.loadout||s.loadout||'field';
-      audio.event(type==='hit'&&e.bullseye?'bullseye':type,kit);
+      audio.event(type==='hit'&&e.bullseye?'bullseye':type,kit,e.markCount>0);
       if(type==='hurt')sleeveMarks[sleeveCursor++%sleeveMarks.length].visible=true;
       if(!Number.isFinite(x+y+z))continue;
       if(type==='pulse'){
@@ -1197,7 +1258,7 @@ export function createFX(T,scene,camera){
           for(const dot of e.splashes||[]){
             if(!Number.isFinite(dot.x+dot.y+dot.z))continue;
             const spot=botPool[dot.index];
-            // One arrival bloom per confirmed player; other petals keep their pattern.
+            // One immediate contact trail per player; other petals stay distinct.
             const extra=spot?.paintedAt===frame&&spot.arrival!==frame;
             if(extra)spot.arrival=frame;
             sendBead(v0,v1.set(dot.x,dot.y,dot.z),kit,tint,extra?spot.lastMark:null,petal++);
@@ -1206,10 +1267,10 @@ export function createFX(T,scene,camera){
       }else if(type==='hit'){
         const a=botPool[e.index??bot?.index],p=a?.lastMark?.getWorldPosition(v1)??v1.set(x,y,z);
         const col=e.paint??mint;
-        if(!reduced)wave(p.x,p.y,p.z,e.bullseye?0xc6ff52:col,e.bullseye?.39:.246,.173);
-        if(e.bullseye&&!reduced)wave(p.x,p.y,p.z,0x60fff9,.24,.238);
+        // Keep the bright feedback attached to the carrier. Free droplets
+        // are a small outward accent, not a second centre-screen flash.
         if(!reduced)spray(p.x,p.y,p.z,col,opts.mobile?3:4);
-        if(!reduced)confetti(p.x,p.y,p.z,opts.mobile?12:20,1.32,e.bullseye?[0x65fff7,0xbcff32,white,col]:[col,mint,white,acid]);
+        if(!reduced)confetti(p.x,p.y,p.z,opts.mobile?7:12,1.86,e.bullseye?[0x65fff7,0xbcff32,white,col]:[col,mint,white,acid]);
       }else if(type==='down'){
         wave(x,.056,z,acid,bot?.type==='boss'?1.28:.72,.37,true);
         if(!reduced)confetti(x,.14,z,opts.mobile?14:23,2.68,[mint,blue,acid,white]);
@@ -1225,7 +1286,7 @@ export function createFX(T,scene,camera){
     if(s.dead&&!dead)audio.event('failure');
     dead=!!s.dead;
     if(!dead)audio.score(!!s.cleared,s.bots.some(b=>b.type==='boss'&&b.hp>0));
-    floatPaint(moving,reduced,opts.mobile);advanceParticles(moving);inkMotion(moving);
+    floatPaint(moving,reduced);advanceParticles(moving);inkMotion(moving);
   }
   function dispose(){
     if(disposed)return;disposed=true;

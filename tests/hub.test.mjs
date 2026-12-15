@@ -125,7 +125,7 @@ test('the AR arena publishes only its local game and all render/input modules', 
     await assertPublishedReference('./art/' + art + '.webp', route);
   }
 
-  const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js', 'loot.js', 'paintfeel.js', 'nameplates.js', 'haptics.js'];
+  const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js', 'loot.js', 'buffs.js', 'paintfeel.js', 'nameplates.js', 'haptics.js'];
   for (const file of modules) {
     await assertPublishedReference('./' + file, route);
     const source = await fs.readFile(path.join(output, 'team-arena-ten', file), 'utf8');

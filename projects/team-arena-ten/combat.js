@@ -62,6 +62,39 @@ function entry(box,x,y,z,dx,dy,dz,limit) {
   return start;
 }
 
+// Extra team sign-up pads, authored for the tournament's own ten courses.
+// Replays and solo test courts keep their supplied participant list. No
+// replacement of caller-owned map data and no mid-round appearance.
+const EXTRA_PADS=[
+  [[8.5,-8.5,'scout'],[9.5,7.5,'sentry'],[-4,-3,'scout']],
+  [[.5,2,'sentry'],[8,9,'scout'],[1,-12.5,'guard']],
+  [[4,-4,'scout'],[-5,-3.5,'guard'],[-10,-10,'sentry'],[8.5,-10,'scout']],
+  [[1.5,-13.5,'guard'],[1,-1,'sentry'],[-12,-13,'scout'],[-12,6.5,'sentry']],
+  [[5.5,-15,'sentry'],[-5.5,-15,'scout'],[3.5,-3.5,'sentry'],[-13.5,-5,'guard']],
+  [[-12,-14.5,'scout'],[-10.5,-7,'sentry'],[-.5,3,'guard'],[12.5,2,'scout'],[13,11,'sentry']],
+  [[-6,-9,'sentry'],[6,-9.5,'guard'],[17,-12,'scout'],[17,7.5,'sentry'],[-17,-11,'scout']],
+  [[6,-16,'guard'],[-.5,-7,'scout'],[-12,-16,'sentry'],[13.5,-14,'scout'],[-14,4.5,'guard'],[13.5,12,'sentry']],
+  [[0,0,'scout'],[-2.5,3,'sentry'],[-2.5,-8,'scout'],[3,3.5,'guard'],[6.5,-15.5,'sentry'],[-15.5,8,'scout']],
+  [[-16,12.5,'scout'],[-6,14,'scout'],[16,14,'scout'],[16,-16,'scout'],[-16,-15.5,'scout'],[17,4,'scout'],[-17,3.5,'scout'],[6,14,'scout']]
+];
+function teamRoster(level,index) {
+  const pads=EXTRA_PADS[index];
+  if(!level.name || !pads || level.bots.length+pads.length!==8+index ||
+     level.blocks.length!==[6,8,9,10,11,11,12,12,13,12][index]) return level.bots;
+  const [l,r,d,u]=level.bounds;
+  const list=level.bots.slice();
+  for(const pad of pads){
+    const [x,z,type]=pad, gap=TYPES[type].radius+.32;
+    if(Math.min(x-l,r-x,z-d,u-z)<gap || Math.hypot(x-level.spawn[0],z-level.spawn[1])<6 ||
+       Math.hypot(x-level.exit[0],z-level.exit[1])<3.6 ||
+       level.blocks.some(([a,b,w,h])=>Math.hypot(Math.max(0,Math.abs(a-x)-w/2),Math.max(0,Math.abs(b-z)-h/2))<gap) ||
+       list.some(([a,b])=>Math.hypot(a-x,b-z)<3.4))continue;
+    list.push(pad);
+  }
+  return list;
+}
+export function rosterSize(level,index=0){return teamRoster(level,index).length;}
+
 export function createArena(level, index=0, opts={}) {
   let streamDots=0;
   let kit=kitFor(opts.loadout) || kitFor('field');
@@ -72,7 +105,9 @@ export function createArena(level, index=0, opts={}) {
   const [x0,x1,z0,z1]=level.bounds;
   const columns=level.blocks.map(([x,z,w,d,h])=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h}));
   const [exitX,exitZ]=level.exit;
-  const bots = level.bots.map(([x,z,type], i)=>{
+  const roster=opts.team ? teamRoster(level,floor) : level.bots;
+  const tournament=roster!==level.bots;
+  const bots = roster.map(([x,z,type], i)=>{
     const spec=TYPES[type] || TYPES.scout;
     const baseY=opts.team ? (BIB_HEIGHT[type] ?? spec.y) : spec.y;
     const capacity=opening ? Math.max(spec.hp, i===0 ? 5 : spec.hp+1) : spec.hp;
@@ -81,7 +116,7 @@ export function createArena(level, index=0, opts={}) {
       hp:capacity,maxHp:capacity,windup:0,phase:1,visible:false,
       lastMark:null,
       zoneRadius:spec.zone,flash:0,targetX:x,targetZ:z,
-      cooldown:(opening?3.05:1.2) + (i*1.141%2.25), duration:1.25,
+      cooldown:tournament ? (opening?2.35:1.18-floor*.04)+(i*.73%1.65) : (opening?3.05:1.2)+(i*1.141%2.25), duration:1.25,
       chain:0, seen:false, signal:0,
       jog:0, lap:0, runTime:0, station:0, inView:false,
       scale:(COURSE[type]||COURSE.scout).size,
@@ -93,7 +128,7 @@ export function createArena(level, index=0, opts={}) {
   const s={
     x:level.spawn[0], z:level.spawn[1], yaw:0, pitch:opts.team ? -.04 : 0, radius:PLAYER_RADIUS, eye:EYE,
     loadout:kit.id, cost:kit.cost, paint:kit.paint, aimFov:kit.focusFov,
-    health:100, maxHealth:100, energy:18, capacity:18, charging:0, chargeDuration:1.05,
+    health:100, maxHealth:100, buff:null, energy:18, capacity:18, charging:0, chargeDuration:1.05,
     bots, remaining:bots.length, cleared:bots.length===0, dead:false, time:0, aim:false,
     drops:[], pickup:null, events:[], distanceToExit:Infinity, atExit:false, exited:false,
     shots:0, hits:0, score:0, bullseyes:0, combo:0, maxCombo:0, comboLeft:0, invulnerable:0,
@@ -317,7 +352,7 @@ export function createArena(level, index=0, opts={}) {
         s.combo++; s.maxCombo=Math.max(s.combo,s.maxCombo); s.comboLeft=3.6;
         const points=(TYPES[b.type] || TYPES.scout).value+25*Math.min(8,s.combo-1);
         s.score+=points;
-        s.health=Math.min(s.maxHealth,s.health+4);
+        s.health=Math.min(s.maxHealth,s.health+(tournament?1:4));
         emit('down',b.x,b.y,b.z,b,{...mark,points,dropId});
         if (!s.remaining) {
           s.cleared=true; s.charging=0; s.aim=false;
@@ -385,6 +420,11 @@ export function createArena(level, index=0, opts={}) {
     b.zoneRadius=tune.zone+(big && b.phase===3 ? .32 : 0);
     b.duration=(big ? [0,1.25,.93,.82][b.phase] : 1.35-floor*.035)
                +(opts.mobile ? .16 : 0);
+    if(tournament){
+      // A fixed, legible colour circle. Walking out always remains possible.
+      b.zoneRadius+=.48+.032*floor;
+      b.duration=Math.max(opts.mobile?1.02:.86,b.duration-(opening ? .10 : .18));
+    }
     b.runTime=0; b.windup=.0001; b.behavior='warn';
   }
   function selectDock(b) {
@@ -417,9 +457,12 @@ export function createArena(level, index=0, opts={}) {
       // On a phone a thumb must often lift and re-aim. Preserve the last
       // phase's intensity, with a gentler opening and middle phase.
       const coreLoss=opts.mobile ? [0,10,13,18][b.phase] : 15+b.phase;
-      const amount=(big ? coreLoss : b.type==='guard'?12:b.type==='sentry'?10:8)+Math.floor(floor/4);
+      const baseLoss=(big ? coreLoss : b.type==='guard'?12:b.type==='sentry'?10:8)+Math.floor(floor/4);
+      const tournamentLoss=tournament ? (opening?3:4) : 0;
+      const amount=Math.round((baseLoss+tournamentLoss)*(s.buff?.id==='shield' ? .65 : 1));
       s.health=Math.max(0,s.health-amount);
-      s.invulnerable=.55; s.combo=0; s.comboLeft=0;
+      // Overlapping colour circles cannot empty the shield on the same beat.
+      s.invulnerable=tournament ? .94 : .55; s.combo=0; s.comboLeft=0;
       emit('hurt',b.x,b.y,b.z,b,{amount,health:s.health,maxHealth:s.maxHealth});
       if (s.health<=0) { s.dead=true; s.aim=false; }
     }
@@ -428,7 +471,7 @@ export function createArena(level, index=0, opts={}) {
     }
     else {
       b.chain=0;
-      b.cooldown=big ? 1.18 : 2.55-floor*.09+(b.index%4)*.23;
+      b.cooldown=big ? 1.18 : tournament ? 1.90-floor*.055+(b.index%4)*.16 : 2.55-floor*.09+(b.index%4)*.23;
       b.behavior=b.type==='scout'?'dock':'charge';
       b.rest=b.recoveryDuration; b.recovery=0;
       if (b.type==='scout') { selectDock(b); b.dockDelay=b.dockStation ? .2 : 0; }
@@ -557,12 +600,14 @@ export function createArena(level, index=0, opts={}) {
         // Keep the core visible and taggable throughout. Its opening signal
         // starts later on touch screens; no more than two marks there.
         const standby=b.type==='boss' && opts.mobile && b.phase===1 && s.time<4.2;
-        const limit=floor<3 ? 1 : (floor<8 || opts.mobile) ? 2 : 3;
+        const limit=tournament ? (opening&&s.time<4.5 ? 1 : 2)
+          : floor<3 ? 1 : (floor<8 || opts.mobile) ? 2 : 3;
         const safeSpace=flatSq(s.x,s.z,b)>sq(2.1+b.radius);
-        const placed=opts.team ? b.inView && (b.chain || b.runTime>.75) : b.type!=='guard' || b.pauseAtMark>0;
+        const placed=opts.team ? b.inView && (b.chain || b.runTime>(tournament ? .43 : .75)) : b.type!=='guard' || b.pauseAtMark>0;
         if (!standby && safeSpace && placed && b.visible && b.seen && !b.rest && !b.cooldown && !pace && active<limit) {
           prepare(b); active++;
-          pace=(floor<3 ? .74 : .43)+(opts.mobile ? .09 : 0);
+          pace=tournament ? (.78-floor*.022)+(opts.mobile ? .08 : 0)
+            : (floor<3 ? .74 : .43)+(opts.mobile ? .09 : 0);
         }
       }
       b.signal=b.windup;
@@ -584,7 +629,7 @@ export function createArena(level, index=0, opts={}) {
     const reload=!!input.reload && !lastReload;
     lastReload=!!input.reload;
     const mx=number(input.moveX),my=number(input.moveY);
-    const speed=(s.aim ? 3.75 : 5.8)/Math.max(1,Math.hypot(mx,my));
+    const speed=(s.aim ? 3.75 : 5.8)*(s.buff?.id==='speed'?1.18:1)/Math.max(1,Math.hypot(mx,my));
     const c=Math.cos(s.yaw),sine=Math.sin(s.yaw);
     const vx=(mx*c-my*sine)*speed, vz=(-mx*sine-my*c)*speed;
     const beforeX=s.x,beforeZ=s.z;
@@ -599,7 +644,7 @@ export function createArena(level, index=0, opts={}) {
       if (reload && tick===0) recharge();
       cooldown=Math.max(-delta,cooldown-delta);
       if (s.charging>0) {
-        s.charging=Math.max(0,s.charging-delta);
+        s.charging=Math.max(0,s.charging-delta*(s.buff?.id==='refill'?1.5:1));
         if (s.charging<1e-8) { s.charging=0; s.energy=s.capacity; }
       }
       if ((intent>0 || (input.fire && kit.auto)) && !s.charging && cooldown<=0 && s.energy>0) {

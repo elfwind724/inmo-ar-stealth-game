@@ -11,6 +11,8 @@ const handles = [
   '月饼','桂圆','春雨','江月','香草','彩虹','松子','松果','清风','石头',
   '雨点','满贯','糯米','小九','千帆','山竹','小熊','八月','青苔','布丁'
 ];
+const extraPrefix=['阿','小','大','双','半','蓝','花','金','竹','米'];
+const extraNames=['团团','一枝','十月','小桥','田田','远远','暮暮'];
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const setFlag=(el,name,val)=>{if(el.hasAttribute(name)!==!!val)el.toggleAttribute(name,!!val);};
 const size={scout:.976,sentry:1,guard:1.037,boss:1.085};
@@ -67,7 +69,7 @@ export function createNameplates(THREE,root,camera){
   function reserve(w,h,mobile,state){
     busy.length=0;
     const cx=w/2,cy=h/2,small=mobile||w<=850||h<=550;
-    busy.push(rect(0,0,small?187:246,small?100:130),rect(w-(mobile?68:112),0,w,73));
+    busy.push(rect(0,0,small?187:246,(small?100:130)+(state.buff?36:0)),rect(w-(mobile?68:112),0,w,73));
     const radius=state.aim?46:30;
     busy.push(rect(cx-radius,cy-radius,cx+radius,cy+radius));
     // Clear space for the timer/arrival strip, leader bar and warning callout.
@@ -178,7 +180,7 @@ export function createNameplates(THREE,root,camera){
       const key=floor+':'+idx+':'+b.type;
       if(slot.key!==key){
         slot.key=key;slot.frac=-1;slot.el.dataset.index=String(idx);
-        slot.name.textContent=boss?'老板':handles[Math.abs(floor*10+idx)%handles.length];
+        slot.name.textContent=boss?'老板':(idx<10?handles[(floor*10+idx)%handles.length]:extraPrefix[floor%10]+extraNames[(idx-10)%extraNames.length]);
       }
       candidates.push({slot,boss,focused,hp:b.hp,maxHp:b.maxHp||b.hp,dist,x:(point.x+1)*w*.5,y:(1-point.y)*h*.5});
     }
