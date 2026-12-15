@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84" viewBox="0 0 84 84" fill="none">
+  <!-- Enamel corner caps for the 1988 transit case. Slice 18/18/18/18;
+       the 48-unit middle part of each side is a straight, stretchable rail. -->
+  <path d="M8 1H76L83 8V76L76 83H8L1 76V8Z" stroke="#122b29" stroke-width="2"/>
+  <path d="M8 3H76L81 8V76L76 81H8L3 76V8Z" stroke="#edca84" stroke-width="2"/>
+  <path d="M8 6H76L78 8V76L76 78H8L6 76V8Z" stroke="#a47741"/>
+  <g id="cap8">
+    <path d="M2 17V8L8 2H17V5H11L5 11V17Z" fill="#ffdf9c"/>
+    <path d="M6 16V9L9 6H16V11L11 16Z" fill="#a0402b" stroke="#f9d891" stroke-width="1.3"/>
+    <circle cx="10.5" cy="10.5" r="1.55" fill="#ffe4a6"/>
+  </g>
+  <use href="#cap8" transform="rotate(90 42 42)"/>
+  <use href="#cap8" transform="rotate(180 42 42)"/>
+  <use href="#cap8" transform="rotate(270 42 42)"/>
+</svg>

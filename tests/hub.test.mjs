@@ -93,7 +93,7 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
   const projectPath = '/hankou-1988/';
   const root = path.join(output, 'hankou-1988');
   const document = new JSDOM(await fs.readFile(path.join(root, 'index.html'), 'utf8')).window.document;
-  for (const id of ['courtyardTour', 'marbleCanvas', 'viewpoint', 'winterTour']) {
+  for (const id of ['courtyardTour', 'marbleCanvas', 'viewpoint', 'winterTour', 'busTour88', 'activityStart8', 'snowTour8']) {
     assert.ok(document.getElementById(id), `Missing gameplay control: ${id}`);
   }
   const files = await fs.readdir(root, { recursive: true });
@@ -102,6 +102,9 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
     for (const match of source.matchAll(/(?:\bfrom\s*|new Audio\(\s*)['"](\.\/[^'"]+)['"]/g)) {
       if (!match[1].endsWith('/')) await assertPublishedReference(match[1], projectPath + file);
     }
+  }
+  for (const module of ['city88.js','race7.js','ride7.js','alley7.js','repair7.js','life7.js','streetguide8.js','snowfight8.js','tape8.js','ui8.js','ui8.css','ui8-icons.svg','ui8-frame.svg']) {
+    await assertPublishedReference('./' + module, projectPath);
   }
   await assertPublishedReference('./audio/hankou-theme.mp3', projectPath);
   const voice = JSON.parse(await fs.readFile(path.join(root, 'audio/index.json'), 'utf8'));

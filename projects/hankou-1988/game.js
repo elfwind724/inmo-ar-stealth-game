@@ -9,6 +9,15 @@ import {createJournal88} from './journal88.js';
 import {makeCity88,STOPS} from './city88.js';
 import {createFerry88} from './ferry88.js';
 import {SIDE_SPOTS,makeSide88} from './side88.js';
+import {createRace7,RACE_SPOT} from './race7.js';
+import {createRide7,BUDDY_SPOT} from './ride7.js';
+import {createAlley7,alleySpot} from './alley7.js';
+import {createRepair7,REPAIR_SPOT} from './repair7.js';
+import {createLife7,createJianziCorner,lifeSpot} from './life7.js';
+import {installUI8} from './ui8.js';
+import {createStreetGuide8,makeActivitySigns8} from './streetguide8.js';
+import {createTape8,tapeSpot8} from './tape8.js';
+import {createSnowfight8,snowSpot8} from './snowfight8.js';
 import {makeSnowTracks} from './winter.js';
 import {addStreetDetails} from './street-life.js';
 import {makeStreetPeople} from './street-people.js';
@@ -96,7 +105,23 @@ const riverBounce=new T.DirectionalLight(0xadd8ec,.36);riverBounce.position.set(
 const sun=new T.DirectionalLight(0xffd19a,2.25);sun.position.set(67,37,-94);scene.add(sun);
 const orb=new T.Mesh(new T.SphereGeometry(2.15,32,16),new T.MeshBasicMaterial({color:0xffe1a2,fog:false,toneMapped:false}));orb.position.set(87,23,-137);scene.add(orb);
 const W=makeWorld(T,scene)||{}; const solids=W.solids||[];
-let winterTour=false,riverView=false,demoBus=false;
+let winterTour=false,riverView=false,demoBus=false,demoSnow=false;
+let race8,buddy8,alley8,repair8,life8,jianziCorner8,tape8,snow8,guide8,guideTarget8=null;
+const activity8=[
+ {key:'race',spot:RACE_SPOT,label:'街坊单车赛',place:'汉正街西口',kind:'ride'},
+ {key:'ride',spot:BUDDY_SPOT,label:'约伴溜街',place:'台北一村门口',sign:'伴',kind:'ride'},
+ {key:'cards',spot:alleySpot,label:'拍洋画',place:'台北路巷口',sign:'画',kind:'play'},
+ {key:'repair',spot:REPAIR_SPOT,label:'学徒修理',place:'老街修理铺',sign:'修',kind:'work'},
+ {key:'jianzi',spot:lifeSpot,label:'踢毽子',place:lifeSpot.place||'台北一村',sign:'踢',kind:'play'},
+ {key:'noodles',spot:SIDE_SPOTS[0],label:'拌热干面',place:'早点摊',kind:'work'},
+ {key:'snow',spot:snowSpot8,label:'打雪仗',place:'汉正街空场',sign:'雪',kind:'play',signOffset:{x:-.2,z:2.45}},
+ {key:'tape',spot:tapeSpot8,label:'辨街声',place:'民生路江边',sign:'录',kind:'work'},
+ {key:'marbles',spot:marbleSpot,label:'打珠子',place:'台北一村院门',kind:'play'},
+];
+const activityById=id=>activity8.find(x=>x.key===id||x.spot.id===id);
+const inActivity8=()=>!!(life8?.isOpen()||alley8?.isOpen()||repair8?.isOpen()||buddy8?.isOpen||tape8?.isOpen());
+const streetMode8=()=>S.started&&!winterTour&&!demoBus&&!demoSnow;
+const actualSave8=()=>streetMode8()&&!race8?.active&&!snow8?.active;
 // An old save can predate the station. Move only a player whose saved feet are now inside its walls.
 if(S.x>67.04&&Math.abs(S.z+17)<6.5)S.x=66.45;
 const weather=makeWeather(T,scene,{renderer:render,key:sun,hemi,bounce:riverBounce,orb,skyColor,mobile:window.matchMedia?.('(pointer: coarse)').matches||innerWidth<800});
@@ -126,7 +151,7 @@ shade.fillStyle=grad;shade.fillRect(0,0,64,64);
 const shadow=new T.Mesh(new T.PlaneGeometry(1.7,1.46),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowSurface),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 const ferry=createFerry88({W,S,camera,rpg,horn,actor,shadow,
- canBoard:()=>S.started&&!winterTour&&!demoBus&&!menuOpen(),
+ canBoard:()=>streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active,
  onBoard(){clear();stopSpeech();$('hud').hidden=true;},
  onExit(){heading=S.yaw;first=true;clear();$('hud').hidden=false;save();},notify:toast88});
 
@@ -178,14 +203,14 @@ function atmoVolume(){
 }
 function pauseAtmo(){for(const x of Object.values(atmosphere))if(x)x.a.pause();}
 const marblePanel=$('marblePanel');
-const menuOpen=()=>$('panel').open||marblePanel.open||storyScreen.open||side88.isOpen()||journal.isOpen()||city.onboard||ferry.active;
+const menuOpen=()=>$('panel').open||marblePanel.open||storyScreen.open||side88.isOpen()||journal.isOpen()||city.onboard||ferry.active||inActivity8()||snow8?.active;
 const nearShop=()=>!winterTour&&!demoBus&&Math.hypot(S.x+40,S.z-5)<6;
-const journal=createJournal88({canOpen:()=>S.started&&!demoBus&&!winterTour&&!menuOpen(),read:()=>({...rpg.view(),hero:HERO,mission:CHAPTER[S.step]||null,nearShop:nearShop()}),
+const journal=createJournal88({canOpen:()=>streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active,read:()=>({...rpg.view(),hero:HERO,mission:CHAPTER[S.step]||null,nearShop:nearShop()}),
  onAction:(action,id)=> typeof rpg[action]==='function'&&['buy','sell','use','learn'].includes(action)
    ?((action==='buy'||(action==='use'&&id==='empty'))&&!nearShop()?{ok:false,message:'走到周姨的汽水铺再交易。'}:rpg[action](id)):false,
  onOpen(){clear();stopSpeech();bgmVolume();},onClose(){clear();bgmVolume();}});
 const side88=makeSide88({open(){clear();stopSpeech();},close(){clear();},complete(points){
- if(!winterTour&&!demoBus){rpg.event('play','noodles');if(points===3){rpg.event('win','noodles');rpg.event('side','noodles');}}
+ if(streetMode8()){report8('noodles',{score:points,won:points===3});if(points===3)rpg.event('side','noodles');}
 }});
 const storyScreen=$('story88');
 let activeStory=null;
@@ -310,7 +335,7 @@ try{
 const marbles=createMarbles({readRecord:()=>marbleRecord,complete(winner){
  marbleRecord={played:marbleRecord.played+1,wins:marbleRecord.wins+(winner===0?1:0)};
  try{localStorage.setItem(marbleKey,JSON.stringify(marbleRecord));}catch{}
- if(!winterTour&&!demoBus){rpg.event('play','marbles');if(winner===0)rpg.event('win','marbles');}
+ if(streetMode8())report8('marbles',{won:winner===0});
 },onOpen(){clear();safeAudio();stopSpeech();duckUntil=0;bgmVolume();atmoVolume();},
  onClose(){clear();bgmVolume();atmoVolume();},
  sound(e){
@@ -341,14 +366,22 @@ function announce(o){
  $('caption').hidden=false; $('replay').hidden=false;
  speak(o);
 }
-function save(){if(!S.started||winterTour||demoBus||city.onboard||ferry.active)return;try{localStorage.setItem(KEY,JSON.stringify({x:S.x,z:S.z,yaw:S.yaw,step:S.step,seen:[...S.seen],muted:S.muted,musicOff:S.musicOff,weatherMode:S.weatherMode}));}catch{}}
+function save(){if(!actualSave8()||city.onboard||ferry.active)return;try{localStorage.setItem(KEY,JSON.stringify({x:S.x,z:S.z,yaw:S.yaw,step:S.step,seen:[...S.seen],muted:S.muted,musicOff:S.musicOff,weatherMode:S.weatherMode}));}catch{}}
 function isBlocked(x,z,r){
  return x < -95+r||x>71-r||z<-86+r||z>86-r||solids.some(o=>Math.abs(x-o.x)<o.w*.5+r&&Math.abs(z-o.z)<o.d*.5+r);
 }
 function interact(){
- if(!S.started||menuOpen())return;
+ if(!S.started||menuOpen()||race8?.active)return;
  safeAudio();
  const o=S.near;if(!o)return;
+ if(guideTarget8?.spot===o)guideTarget8=null;
+ if(o===RACE_SPOT){race8.open($('interact'));return;}
+ if(o===BUDDY_SPOT){buddy8.open($('interact'));return;}
+ if(o===alleySpot){alley8.open($('interact'));return;}
+ if(o===REPAIR_SPOT){repair8.open($('interact'));return;}
+ if(o===lifeSpot){life8.open($('interact'));return;}
+ if(o===tapeSpot8){tape8.open($('interact'));return;}
+ if(o===snowSpot8){snow8.open();return;}
  if(o===marbleSpot){marbles.open($('interact'));return;}
  if(STOPS.includes(o)){const result=city.ride(o,S,demoBus?demoRpg:rpg);if(result?.message&&!city.onboard)toast88(result.message);return;}
  if(o===shop){rpg.event('talk','zhou');journal.open('shop');return;}
@@ -357,21 +390,28 @@ function interact(){
  if(o===spots[S.step]){playChapter88($('interact'));return;}
  if(extras.includes(o)){if(!winterTour&&!demoBus){rpg.event('voice',o.id);rpg.event('talk',o.id);}S.seen.add(o.id);announce(o);save();}
 }
-function ride(){if(!S.started||demoBus||menuOpen())return;safeAudio();S.ride=!S.ride;if(S.ride){parked.visible=false;bell();}else{parked.visible=true;parked.position.set(S.x-.8,.02,S.z+.7);parked.rotation.y=actor.rotation.y;}}
+function ride(){if(!S.started||demoBus||menuOpen()||race8?.active)return;safeAudio();if(S.ride&&buddy8?.active)buddy8.stop();S.ride=!S.ride;if(S.ride){parked.visible=false;bell();}else{parked.visible=true;parked.position.set(S.x-.8,.02,S.z+.7);parked.rotation.y=actor.rotation.y;}}
 function move(x,z){
+ const blocked=(a,b,p)=>isBlocked(a,b,p)||snow8?.blocks(a,b,p);
  const pad=S.ride?.58:.36; let n=Math.max(1,Math.ceil(Math.hypot(x,z)/.21));
- for(let j=0;j<n;j++){const a=S.x+x/n,b=S.z+z/n;if(!isBlocked(a,S.z,pad))S.x=a;if(!isBlocked(S.x,b,pad))S.z=b;}
+ for(let j=0;j<n;j++){const a=S.x+x/n,b=S.z+z/n;if(!blocked(a,S.z,pad))S.x=a;if(!blocked(S.x,b,pad))S.z=b;}
 }
 const pos=new T.Vector3(), aim=new T.Vector3(), wanted=new T.Vector3();
 function resize(){titleFrame88=false;let w=innerWidth,h=innerHeight;render.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
 const getVector=()=>[
- clamp((controls.keys.has('KeyD')||controls.keys.has('ArrowRight')?1:0)-(controls.keys.has('KeyA')||controls.keys.has('ArrowLeft')?1:0)+controls.joyX,-1,1),
- clamp((controls.keys.has('KeyW')||controls.keys.has('ArrowUp')?1:0)-(controls.keys.has('KeyS')||controls.keys.has('ArrowDown')?1:0)+controls.joyY,-1,1)
+ clamp((controls.keys.has('KeyD')||!snow8?.active&&controls.keys.has('ArrowRight')?1:0)-(controls.keys.has('KeyA')||!snow8?.active&&controls.keys.has('ArrowLeft')?1:0)+controls.joyX,-1,1),
+ clamp((controls.keys.has('KeyW')||!snow8?.active&&controls.keys.has('ArrowUp')?1:0)-(controls.keys.has('KeyS')||!snow8?.active&&controls.keys.has('ArrowDown')?1:0)+controls.joyY,-1,1)
 ];
 function findNear(){
+ if(race8?.active||snow8?.active)return null;
+ if(buddy8?.near)return BUDDY_SPOT;
  const a=[spots[S.step],...extras].filter(Boolean).filter(o=>dist(o,S)<=3.5);
  if(demoBus)return STOPS.reduce((best,stop)=>dist(stop,S)<3.45&&(!best||dist(stop,S)<dist(best,S))?stop:best,null);
+ if(streetMode8()){
+   for(const o of [RACE_SPOT,BUDDY_SPOT])if((!buddy8?.active||o===BUDDY_SPOT)&&dist(o,S)<=3.2)a.push(o);
+   if(!S.ride&&!buddy8?.active)for(const o of [alleySpot,lifeSpot,REPAIR_SPOT,snowSpot8,tapeSpot8])if(dist(o,S)<=2.6)a.push(o);
+ }
  if(!winterTour&&!S.ride){
    if(dist(marbleSpot,S)<=2.75)a.push(marbleSpot);
    for(const o of [shop,...STOPS,...SIDE_SPOTS,...people88.filter(o=>S.step>=o.after)])if(dist(o,S)<(STOPS.includes(o)?3.45:2.65)&&(o.id!=='emptyBottle'||sideStage===1))a.push(o);
@@ -383,8 +423,13 @@ function hud(){
  $('objective').textContent=winterTour?(riverView?'长江大桥 · 江雾远景':'民生路老码头 · 站外买票队伍'):demoBus?'到站牌等车，买纸票，坐到想下的站':chapter?(chapter.objective||chapter.title):'第一章完 · 在汉口再逛一圈';
  $('status').textContent=winterTour?'江雪试玩 · 不改主线存档':demoBus?'公汽试玩 · 不改主线存档':('小满 · '+(S.ride?'骑行':'步行')+' · '+(chapter?'第一章':'自由探索'));
  $('ride').hidden=demoBus;
- const x=near===marbleSpot?'打珠子':near===shop?'买东西':near?.id==='noodles'?'拌热干面':near?.id==='emptyBottle'?'拾取':STOPS.includes(near)?'公交':near?'交谈':'互动';
- $('hint').textContent=winterTour&&!near?'试玩不覆盖原存档':near?(touchInput?.matches?'':'E · ')+(STOPS.includes(near)?city.hint(near):near.name):o?o.name+' · '+Math.round(dist(o,S))+' 米':'支线、街声和收藏仍可探索';
+ const x=near===BUDDY_SPOT?(buddy8?.near?'歇脚':'约伴'):near===snowSpot8?'打雪仗':near===tapeSpot8?'辨街声':near===RACE_SPOT?'报名':near===lifeSpot?'踢毽子':near===alleySpot?'拍洋画':near===REPAIR_SPOT?'接单':near===marbleSpot?'打珠子':near===shop?'买东西':near?.id==='noodles'?'拌热干面':near?.id==='emptyBottle'?'拾取':STOPS.includes(near)?'公交':near?'交谈':'互动';
+ $('activityBook8').hidden=!streetMode8()||!!race8?.active||!!buddy8?.active;
+ $('book').hidden=!!race8?.active||!!buddy8?.active;
+ const place8=$('guideStatus8');
+ place8.hidden=!guideTarget8||!streetMode8()||!!race8?.active;
+ if(!place8.hidden)place8.textContent='活动路线 · '+guideTarget8.label+' '+Math.round(dist(guideTarget8.spot,S))+' 米';
+ $('hint').textContent=race8?.active?'':buddy8?.near?'歇脚 · '+(buddy8.target?.name||'街坊'):(buddy8?.active&&buddy8.target?'同行 · '+buddy8.target.name+' '+Math.round(dist(buddy8.target,S))+' 米':winterTour&&!near?'试玩不覆盖原存档':near?(touchInput?.matches?'':'E · ')+(STOPS.includes(near)?city.hint(near):near.name):o?o.name+' · '+Math.round(dist(o,S))+' 米':'支线、街声和收藏仍可探索');
  $('interact').disabled=!near;
  $('interact').textContent=x;$('ride').textContent=S.ride?'下车':'骑车';
 }
@@ -395,7 +440,19 @@ function drawMap(){
  for(const a of [-48,-6,40])c.fillRect(mx(a-4),0,w*8/198,h);
  for(const b of [-44,0,44])c.fillRect(0,mz(b-4),mx(72),h*8/180);
  c.fillStyle='#344e42'; for(const b of solids)c.fillRect(mx(b.x-b.w/2),mz(b.z-b.d/2),b.w/198*w,b.d/180*h);
- const g=spots[S.step];if(g){c.strokeStyle='#ffd473';c.lineWidth=2;c.beginPath();c.arc(mx(g.x),mz(g.z),4+Math.sin(S.t*5),0,7);c.stroke();}
+ if(race8?.active)race8.drawMap?.(c,mx,mz);
+ const g=(race8?.active?race8.target:buddy8?.target)||spots[S.step];if(g){c.strokeStyle='#ffd473';c.lineWidth=2;c.beginPath();c.arc(mx(g.x),mz(g.z),4+Math.sin(S.t*5),0,7);c.stroke();}
+ if(streetMode8()&&!race8?.active){
+   const chosen=buddy8?.target||guideTarget8?.spot;
+   if(chosen&&guide8){
+     const path=guide8({x:S.x,z:S.z},chosen);
+     if(path.length>1){c.strokeStyle='#95f1c8';c.lineWidth=1.7;c.beginPath();c.moveTo(mx(S.x),mz(S.z));for(const p of path.slice(1))c.lineTo(mx(p.x),mz(p.z));c.stroke();}
+   }
+   for(const a of activity8){
+     const {x,z}=a.spot;c.fillStyle=a.spot===chosen?'#9afbd1':a.kind==='ride'?'#a2dcd3':a.kind==='work'?'#e8b4ff':'#ffc481';
+     c.fillRect(mx(x)-1.7,mz(z)-1.7,3.4,3.4);
+   }
+ }
  for(const o of extras){c.fillStyle=S.seen.has(o.id)?'#82c6b0':'#e3ad67';c.fillRect(mx(o.x)-1.5,mz(o.z)-1.5,3,3);}
  for(const o of STOPS){c.strokeStyle='#93ced8';c.strokeRect(mx(o.x)-1.5,mz(o.z)-1.5,3,3);}
  c.fillStyle='#ecb66d';c.beginPath();c.arc(mx(marbleSpot.x),mz(marbleSpot.z),2.0,0,7);c.fill();
@@ -404,31 +461,69 @@ function drawMap(){
 }
 let sprint88=0,progress88=0,ledgerClock88=0,titleFrame88=false;resize();
 const visitIds=['courtyard','shop','repair','dock','river'];
+function open8(){clear();safeAudio();stopSpeech();duckUntil=0;bgmVolume();}
+function close8(){clear();bgmVolume();}
+function report8(game,result,play=game){
+ if(!streetMode8())return;
+ rpg.event('play',play);
+ if(result.won)rpg.event('win',play);
+ life8?.record(game,result);
+}
+function routeActivity8(id){
+ const a=activityById(id);
+ if(!a)return;
+ guideTarget8=a;toast88('已标记：'+a.label+'。看小地图上的绿线。');
+}
+function initActivities8(){
+ guide8=createStreetGuide8(isBlocked,{solids});
+ jianziCorner8=createJianziCorner(T,scene,buildHuman,attachWinterCoat);
+ makeActivitySigns8(T,scene,activity8,isBlocked);
+ const lifeSpots=Object.fromEntries(activity8.map(a=>[a.key,{...a.spot,name:a.label,place:a.place}]));
+ life8=createLife7({onOpen:open8,onClose:close8,onNavigate:routeActivity8,isDemo:()=>!streetMode8(),spots:lifeSpots,tone,muted:()=>S.muted,weather:()=>S.weatherMode,
+  onComplete:p=>report8('jianzi',p)});
+ race8=createRace7({T,scene,S,rpg,city,isBlocked,clear,notify:toast88,bell,
+  onTeleport(){heading=S.yaw;first=true;parked.visible=!S.ride;},
+  onComplete(id,o){if(streetMode8())life8.record('race',{...o,score:o.time,won:o.rank===1});}});
+ buddy8=createRide7({T,scene,S,rpg,solids,toast:toast88,clear,tone,firstPerson:()=>cameraMode.active,
+  mount(){if(!S.ride){S.ride=true;parked.visible=false;bell();}},
+  canStart:()=>streetMode8()&&!race8.active&&!city.onboard&&!ferry.active,
+  onComplete(o){if(streetMode8())life8.record('ride',{...o,score:o.distance,won:true});}});
+ alley8=createAlley7({T,scene,onOpen:open8,onClose:close8,sound:(...a)=>tone(...a),complete:p=>report8('cards',p,'alley')});
+ repair8=createRepair7({onOpen:open8,onClose:close8,getAudio:()=>S.muted?null:sound,
+  complete:p=>{report8('repair',p);if(p.won&&p.first)rpg.event('side','repair-'+p.id);}});
+ tape8=createTape8({onOpen:open8,onClose:close8,muted:()=>S.muted,onComplete:p=>report8('tape',p)});
+ snow8=createSnowfight8({T,scene,S,camera,canvas:canv,avatar:actor,avatarBody:body,isBlocked,buildHuman,attachWinterCoat,tone,
+  onOpen(){open8();body.visible=true;},
+  onClose(){close8();body.visible=!cameraMode.active;first=true;heading=S.yaw;if(demoSnow){location.reload();return;}save();},
+  onComplete:p=>report8('snow',p)});
+
+}
 function tick(ms){
  requestAnimationFrame(tick);
- const raw=(ms-(oldTime||ms))/1000,dt=Math.min(.1,raw);oldTime=ms;if(document.hidden||marblePanel.open||storyScreen.open||side88.isOpen()||journal.isOpen()||render.getContext().isContextLost())return;
+ const raw=(ms-(oldTime||ms))/1000,dt=Math.min(.1,raw);oldTime=ms;if(document.hidden||marblePanel.open||storyScreen.open||side88.isOpen()||journal.isOpen()||inActivity8()||render.getContext().isContextLost())return;
  if(!S.started&&titleFrame88)return;
- if(S.started&&raw>0&&raw<.22&&render.getPixelRatio){
-   qualityTime+=dt;frameAvg+=(raw-frameAvg)*.075;
+ if(S.started&&raw>0&&raw<2.5&&render.getPixelRatio){
+   qualityTime+=dt;frameAvg+=(Math.min(raw,.18)-frameAvg)*.075;
    if(qualityTime>2.6){
     const current=render.getPixelRatio();qualityTime=0;
     if(frameAvg>.049&&current>.81){render.setPixelRatio(Math.max(.8,current-.15));resize();}
     else if(frameAvg<.020&&current<baseRatio){render.setPixelRatio(Math.min(baseRatio,current+.07));resize();}
    }
  }
- const play=S.started&&!menuOpen();
+ const play=S.started&&(!menuOpen()||snow8?.active);
  if(play){saveClock+=dt;if(saveClock>8){saveClock=0;save();}}
  S.t+=dt;
  if(play)S.outside+=dt;
  let moving=false;
  if(play){
   const [x,y]=getVector();const size=Math.hypot(x,y);
-  if(size>.05){
+  if(size>.05&&!race8?.locked){
+   race8?.steer?.(dt,x,y);
    const sin=Math.sin(S.yaw),cos=Math.cos(S.yaw),ux=x*cos+y*sin,uz=x*sin-y*cos;
    const m=winterTour||demoBus?{speed:1,bikeSpeed:1,energy:99}:rpg.motion();
    const sprint=!S.ride&&m.energy>0&&(controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight'));
-   const speed=(S.ride?12*m.bikeSpeed:(sprint?7:4.65)*m.speed)*Math.min(1,size)/size;
-   if(sprint&&!winterTour&&!demoBus){sprint88+=dt;if(sprint88>=5){rpg.tire(1);sprint88=0;journal.refresh();}}
+   const speed=(snow8?.active?snow8.speed:S.ride?12*m.bikeSpeed*(buddy8?.pace||1)*(race8?.speed??1):(sprint?7:4.65)*m.speed)*Math.min(1,size)/size;
+   if(sprint&&!winterTour&&!demoBus&&!snow8?.active){sprint88+=dt;if(sprint88>=5){rpg.tire(1);sprint88=0;journal.refresh();}}
    const px=S.x,pz=S.z;move(ux*speed*dt,uz*speed*dt);
    moving=Math.hypot(S.x-px,S.z-pz)>.001;
    let want=Math.atan2(ux,-uz);heading+=Math.atan2(Math.sin(want-heading),Math.cos(want-heading))*Math.min(1,dt*15);
@@ -448,10 +543,10 @@ function tick(ms){
  if(!S.ride)poseStride(body,limbs,footPhase,moving,controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight'));
  if(sodaCrate)sodaCrate.visible=S.step===2;
  for(const r of rims)if(S.ride&&moving)r.rotation.z-=dt*22;
- actor.visible=!city.onboard&&!ferry.active;shadow.visible=!city.onboard&&!ferry.active;actor.position.set(S.x,0,S.z);actor.rotation.y=-heading;bike.visible=S.ride;
+ actor.visible=!city.onboard&&!ferry.active;shadow.visible=actor.visible;actor.position.set(S.x,0,S.z);actor.rotation.y=-heading;bike.visible=S.ride;
  shadow.position.set(S.x,.022,S.z);shadow.scale.set(S.ride?1.5:1,S.ride?1.45:1,1);
  if(!S.started)S.yaw=start.yaw+Math.sin(S.t*.28)*.10;
- if(!cameraMode.update(S)){
+ if(!snow8?.active&&!cameraMode.update(S)){
  const behind=S.ride?8.3:6.1;
  aim.set(S.x+Math.sin(S.yaw)*2,1.45,S.z-Math.cos(S.yaw)*2);
  let reach=1;for(let i=.18;i<=1.02;i+=.09){if(isBlocked(S.x-Math.sin(S.yaw)*behind*i,S.z+Math.cos(S.yaw)*behind*i,.11)){reach=Math.max(.25,i-.1);break}}
@@ -459,7 +554,7 @@ function tick(ms){
  if(first){first=false;pos.copy(wanted);}else pos.lerp(wanted,1-Math.exp(-dt*13));
  camera.position.copy(pos);camera.lookAt(aim);
  }
- const target=spots[S.step];marker.visible=!!target&&!city.onboard&&!ferry.active;sideBadge.visible=!winterTour&&!city.onboard&&!ferry.active;
+ const target=race8?.active||snow8?.active?null:(buddy8?.target||guideTarget8?.spot||spots[S.step]);marker.visible=!!target&&!city.onboard&&!ferry.active;sideBadge.visible=!winterTour&&!city.onboard&&!ferry.active&&!snow8?.active;
  if(target){marker.position.set(target.x,0,target.z);jewel.position.y=2.4+Math.sin(S.t*3)*.23;jewel.rotation.y=S.t*1.7;ring.scale.setScalar(1+Math.sin(S.t*3)*.09);}
  const dusk=S.step>=5?1:S.step>=4?.72:S.step>=3?.36:0;
  S.sunset+=(dusk-S.sunset)*dt*.55;
@@ -471,11 +566,16 @@ function tick(ms){
  W.update?.(ferry.clock(S.t),dt,w);city.update(S.t,dt,S,w,camera);ferry.update(dt);sky.position.copy(camera.position);
  details.update?.(S.t,dt,w);
  neighborhood.update(S.t,dt,S,w);marbleCorner.update(S.t,S,w.snow);
+ if(streetMode8()){race8?.update(dt,false,w);buddy8?.update(dt,w);}
+ alley8?.update?.(S.t,w.snow,S);
+ jianziCorner8?.update?.(S.t,w.snow,S);
+ snow8?.update(dt);sky.position.copy(camera.position);
  if(S.started){if(play&&!winterTour&&!demoBus&&(ledgerClock88+=dt)>.65){ledgerClock88=0;journal.refresh();}mapClock+=dt;if(mapClock>.12){mapClock=0;hud();drawMap();bgmVolume();atmoVolume();weatherLabel(w);}}
  render.render(scene,camera);if(!S.started)titleFrame88=true;
 }
 function clear(){controls.keys.clear();controls.joyID=null;controls.lookID=null;controls.joyX=0;controls.joyY=0;$('knob').style.transform='';}
 const action=e=>{
+ if(snow8?.active){if(/^Key[WASD]$/.test(e.code)){e.preventDefault();controls.keys.add(e.code);}return;}
  if(!S.started||menuOpen()||e.altKey||e.ctrlKey||e.metaKey||/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.code==='Space')return;
  if(/^(Key[WASD]|Arrow|Shift)/.test(e.code)){e.preventDefault();controls.keys.add(e.code);}
  if(e.repeat)return;
@@ -485,14 +585,15 @@ const action=e=>{
  if(e.code==='KeyB'){e.preventDefault();toggleMusic();}
  if(e.code==='KeyG'){e.preventDefault();cycleWeather();}
  if(e.code==='KeyV'){e.preventDefault();toggleView();}
- if(e.code==='KeyJ'&&!winterTour&&!demoBus){e.preventDefault();journal.open('player');}
+ if(e.code==='KeyJ'&&streetMode8()&&!race8?.active&&!buddy8?.active){e.preventDefault();journal.open('player');}
+ if(e.code==='KeyL'&&streetMode8()&&!race8?.active&&!buddy8?.active){e.preventDefault();life8.openBook();}
  if(e.code==='KeyR')speak(S.dialogue||spots[0]);
 };
 addEventListener('keydown',action);addEventListener('keyup',e=>controls.keys.delete(e.code));
 addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();save();stopSpeech();if(music)music.pause();pauseAtmo();}else if(S.started){ensureMusic();ensureAtmo();}});
 const joy=$('joystick');
 function point(e){const b=joy.getBoundingClientRect(),r=b.width*.375,x=(e.clientX-b.x-b.width/2)/r,y=(e.clientY-b.y-b.height/2)/r,d=Math.max(1,Math.hypot(x,y));controls.joyX=x/d;controls.joyY=-y/d;$('knob').style.transform='translate('+x/d*r+'px,'+y/d*r+'px)';}
-joy.addEventListener('pointerdown',e=>{if(!S.started||menuOpen()||controls.joyID!==null)return;joy.setPointerCapture(e.pointerId);controls.joyID=e.pointerId;point(e);e.preventDefault();});
+joy.addEventListener('pointerdown',e=>{if(!S.started||(menuOpen()&&!snow8?.active)||controls.joyID!==null)return;joy.setPointerCapture(e.pointerId);controls.joyID=e.pointerId;point(e);e.preventDefault();});
 joy.addEventListener('pointermove',e=>{if(controls.joyID===e.pointerId)point(e);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(type,e=>{if(controls.joyID===e.pointerId){controls.joyID=null;controls.joyX=controls.joyY=0;$('knob').style.transform='';}});
 const canv=render.domElement;
@@ -513,7 +614,7 @@ $('ride').onclick=ride;
 $('replay').onclick=()=>{if(S.dialogue){safeAudio();announce(S.dialogue);}};
 function toggleAudio(){S.muted=!S.muted;setAudioLabel();safeAudio();if(S.muted){stopSpeech();duckUntil=0;bgmVolume();pauseAtmo();}else{ensureAtmo();if(S.dialogue)announce(S.dialogue);}atmoVolume();save();}
 $('audio').onclick=toggleAudio;
-$('start').onclick=()=>{
+function startMain8(browse=false){
  safeAudio();voices();S.started=true;
  if(S.step===0)Object.assign(S,start);
  S.yaw=Number.isFinite(saved.yaw)&&S.step>0?saved.yaw:start.yaw;heading=S.yaw;first=true;
@@ -521,10 +622,15 @@ $('start').onclick=()=>{
  journal.showHUD(true);
  for(const o of CHAPTER.slice(0,S.step))rpg.event('chapter',o.id);
  for(const id of S.seen)rpg.event('voice',id);
- if(S.step===0){playChapter88(null);save();}
+ if(S.step===0){if(!browse)playChapter88(null);save();}
  else {captionClock=4;$('caption').hidden=false;$('caption').textContent='回到汉口。上回的进度还在。';}
  hud();drawMap();render.domElement.focus();
-};
+ if(browse)life8.openBook($('activityBook8'));
+}
+$('start').onclick=()=>startMain8();
+$('activityStart8').onclick=()=>startMain8(true);
+$('activityBook8').onclick=()=>{if(streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active)life8.openBook($('activityBook8'));};
+$('guideStatus8').onclick=()=>{guideTarget8=null;hud();drawMap();};
 function setTourView(water){
  riverView=water;clear();
  const view=water?{x:68.65,z:13.7,yaw:2.43}:{x:62.25,z:-19.6,yaw:1.67};
@@ -543,6 +649,13 @@ $('winterTour').onclick=()=>{
  hud();drawMap();render.domElement.focus();
 };
 $('courtyardTour').onclick=()=>marbles.open($('courtyardTour'));
+$('snowTour8').onclick=()=>{
+ demoSnow=true;safeAudio();voices();const {x,z}=snowSpot8;
+ Object.assign(S,{started:true,x,z,yaw:Math.PI/2,ride:false,near:null});
+ heading=S.yaw;first=true;parked.visible=true;journal.showHUD(false);
+ $('title').hidden=true;$('hud').hidden=false;ensureMusic();ensureAtmo();
+ snow8.open();
+};
 $('busTour88').onclick=()=>{
  demoBus=true;safeAudio();voices();
  const stop=STOPS.find(x=>x.x< -50&&x.z>0)||STOPS[0];
@@ -551,16 +664,16 @@ $('busTour88').onclick=()=>{
  $('title').hidden=true;$('hud').hidden=false;journal.showHUD(false);$('reset').textContent='结束试玩，回到标题';
  ensureMusic();ensureAtmo();hud();drawMap();render.domElement.focus();
 };
-$('book').onclick=()=>{clear();$('panel').showModal();bgmVolume();};
+$('book').onclick=()=>{if(race8?.active||buddy8?.active)return;clear();$('panel').showModal();bgmVolume();};
 $('close').onclick=()=>$('panel').close();
 $('titleBack88').onclick=()=>{save();location.reload();};
 $('panel').addEventListener('close',()=>{clear();bgmVolume();});
 $('reset').onclick=()=>{
  if(winterTour||demoBus){location.reload();return;}
  const btn=$('reset');
- if(btn.dataset.confirm!=='1'){btn.dataset.confirm='1';btn.textContent='确认重新开始';setTimeout(()=>{delete btn.dataset.confirm;btn.textContent='重新开始';},3500);return;}
+ if(btn.dataset.confirm!=='1'){btn.dataset.confirm='1';btn.textContent='确认重新开始';setTimeout(()=>{delete btn.dataset.confirm;btn.textContent='重开第一章';},3500);return;}
  Object.assign(S,start,{ride:false,step:0,dialogue:null,near:null,seen:new Set(),sunset:0,outside:0});storyStep=0;try{localStorage.setItem(storyKey,'0');}catch{}heading=S.yaw;first=true;parked.visible=true;parked.position.set(-73,.03,22);parked.rotation.y=-Math.PI/6;
- delete btn.dataset.confirm;btn.textContent='重新开始';$('panel').close();playChapter88(null);save();
+ delete btn.dataset.confirm;btn.textContent='重开第一章';$('panel').close();playChapter88(null);save();
 };
 const notes=[
  ['台北路旧名','台北路旧称安定路。记忆中的台北一村、校墙和巷口，属于个人回忆，不是地籍图。','https://www.wuhan.gov.cn/sy/kwh/202307/t20230710_2228622.shtml'],
@@ -569,6 +682,8 @@ const notes=[
  ['当时的江汉路','不是今天的步行街。老照片和口述里有一楼门面、楼上住家，以及三民路的无轨电车。','https://sw.wuhan.gov.cn/xwdt/mtbd/202510/t20251003_2656148.shtml'],
  ['民生路客运码头','老客运站就在民生路与沿江大道交会处。参考八十年代长队买票的档案，站房与铺面细节为艺术复原。船形客运大楼直到 1992 年才运营，这里不是今天的江滩公园。','https://www.wuhanport.com/news/mediaNews/201911/t20191126_106553.shtml'],
  ['一桥飞架南北','武汉长江大桥 1957 年通车，上层走汽车，下层走火车。游戏里是按双层钢桁结构重做的远景，距离经过压缩。江雪是取材于实景的可选天气，不是对应故事发生的夏天。','https://www.wuhan.gov.cn/ztzl/25zt/qiao/whzjdq/index.shtml'],
+ ['踢毽子','布包铜钱、鸡羽与鹅毛管是老式毽子的一种做法，参考武汉体育资料；阿燕和游戏关卡是原创。','https://tyj.wuhan.gov.cn/ggfwsx_14800/tyjs/202007/t20200706_1390223.html'],
+ ['巷口的洋画','武汉文史资料记下汉口孩子打珠子、玩洋画。游戏里的江城画片和计分方式是原创玩法。','https://www.whzx.gov.cn/zxzl/wsl/whwszl/202301/P020240129733223668990.pdf#page=52'],
  ['半市斤粮票','1988 年仍在使用以市斤计的武汉地方粮票，1993 年武汉才停止使用粮票。游戏价格、路线与印样是设计值，不作史实。','https://www.whzx.gov.cn/zxzl/wsl/whwszl/202506/P020250604595331082530.pdf#page=61'],
  ['公汽通勤','老照片可见人工售票时代的拥挤街景和铰接车。游戏线路在同一街区内压缩，站点和时间不等同历史班次。','https://hb.cri.cn/20180831/42839041-5120-2a13-3d9a-47c6648f5d75.html'],
  ['一张纳凉竹床','夏夜把竹床支在屋外，摇着蒲扇乘凉。把屋外过成客厅，是老武汉人的夏天。','https://www.wuhan.gov.cn/sy/whyw/202407/t20240709_2425937.shtml']
@@ -588,6 +703,9 @@ fillHistory();
 window.addEventListener('pagehide',save);
 canv.tabIndex=-1;
 canv.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();$('caption').hidden=false;$('caption').textContent='图形暂时中断，恢复后可以继续。';});
+initActivities8();
+installUI8();
+$('activityStart8').disabled=false;$('snowTour8').disabled=false;
 $('startLabel').textContent=S.step?'继续故事':'第一章 · 上街';
 $('start').disabled=false;$('winterTour').disabled=false;$('courtyardTour').disabled=false;$('busTour88').disabled=false;
 $('start').setAttribute('aria-busy','false');

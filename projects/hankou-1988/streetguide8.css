@@ -1,0 +1,12 @@
+#title #activityStart8{align-self:start;min-height:37px;padding:5px 13px;border:1px solid #edd6a4;background:#102d2b;color:#ffe2ac;font:800 1rem/1.3 var(--song)}
+#title #activityStart8:is(:hover,:focus-visible){color:#183732;background:#f3d593}
+#activityBook8,#guideStatus8{pointer-events:auto;background:#173832ed;color:#ffebbb;border:1px solid #fff0c480;border-radius:4px;font:750 .86rem/1.22 var(--song);padding:5px 8px;min-height:33px}
+#activityBook8{display:inline-block;max-width:100%;margin-top:6px;margin-right:3px}
+#guideStatus8{margin-top:6px;color:#baffdf;white-space:normal;text-align:left;max-width:100%}
+#activityBook8:is(:hover,:focus-visible),#guideStatus8:is(:hover,:focus-visible){background:#2e5c4c}
+@media (max-width:650px),(pointer:coarse){#activityBook8{min-height:32px;font-size:.77rem;padding:3px 4px}#guideStatus8{font-size:.77rem}}
+@media (max-height:520px) and (orientation:landscape){#title #activityStart8{min-height:29px;font-size:.82rem}}
+#title .side-trials{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:450px) and (orientation:portrait){#title .side-trials{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#title .side-trials button{min-height:39px}}
+/* Let small-screen sheets scroll; their physical play surfaces still keep touch-action:none. */
+html:has(:is(#repair7,.tape8,.sheet88,.r7-sheet)[open]),body:has(:is(#repair7,.tape8,.sheet88,.r7-sheet)[open]){touch-action:pan-y}

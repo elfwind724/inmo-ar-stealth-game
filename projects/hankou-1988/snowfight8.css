@@ -1,0 +1,30 @@
+.snowHud8{position:fixed;inset:0;z-index:12;pointer-events:none;color:#fff5df;--snowPaper:#10282cf0;font-family:var(--song)}
+.snowHead8,.snowReadout8,.snowTools8{position:absolute;background:var(--snowPaper);border:1px solid #fff3dba3;box-shadow:0 3px 15px #19364057;pointer-events:auto}
+.snowHead8{top:var(--y);left:var(--x);display:flex;gap:12px;align-items:center;padding:8px 10px;flex-wrap:wrap;max-width:calc(100vw - 36px)}
+.snowScore8{font-variant-numeric:tabular-nums;font-weight:700}.snowCross8{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;border:2px solid #fff4c8;box-shadow:0 0 0 1px #163334}
+.snowReadout8{pointer-events:none;bottom:calc(var(--b) + 82px);left:50%;transform:translateX(-50%);padding:8px 10px;max-width:calc(100vw - 22px);width:max-content}
+.snowNote8{margin:.1em 0 .3em;line-height:1.5;font-size:clamp(.88rem,3.6vw,1.02rem)}
+.snowPower8{width:100%;height:12px;display:block;accent-color:#f2cf7d}.snowPower8[data-heavy=true]{accent-color:#ed573c}
+.snowTools8{bottom:var(--b);right:var(--r);display:flex;gap:5px;align-items:center;padding:6px}
+.snowHud8 button{pointer-events:auto;padding:7px 9px;min-height:37px;background:#315152;border:1px solid #fff3dc73;color:#fff4d5;touch-action:none}
+.snowHud8 button:is(:hover,:focus-visible){background:#a53d2e}
+.snowHud8 .snowHold8,.snowHud8 .snowRetry8{min-width:100px;min-height:48px;background:#a03b2e}
+@media(pointer:fine){.snowTilt8{display:none}}
+@media(max-width:490px){.snowHead8{gap:5px 9px}.snowHead8 strong{flex:1 0 100%}.snowTools8{left:var(--x);justify-content:flex-end}}
+body.snowfight8-active #hud>:not(#joystick){display:none!important}
+body.snowfight8-active #joystick{z-index:14}
+.snowHud8[data-cover="掩护中"] .snowHead8{border-color:#95e5bb}
+.snowHud8[data-cover="探身中"] .snowHead8{border-color:#ffa36d}
+@media(max-width:520px), (orientation:landscape) and (max-height:480px){.snowTools8{left:auto;right:var(--r);max-width:calc(100vw - 135px);flex-wrap:wrap;justify-content:flex-end}.snowHud8 .snowHold8,.snowHud8 .snowRetry8{min-height:45px;min-width:87px}.snowTools8 button{font-size:.78rem;padding:5px 6px}.snowReadout8{bottom:calc(var(--b) + 117px)}}
+@media (orientation:landscape) and (max-height:480px){
+ .snowReadout8{left:auto;right:var(--r);bottom:calc(var(--b) + 59px);transform:none;max-width:min(54vw,365px);padding:5px 8px}
+ .snowNote8{font-size:.78rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .snowHead8{padding:5px 8px;gap:6px}.snowPower8{height:8px}
+}
+@media (min-width:521px) and (min-height:481px){
+ .snowReadout8{top:calc(var(--y) + 64px);bottom:auto;left:var(--x);transform:none;max-width:min(400px,calc(100vw - 32px))}
+}
+@media(max-width:520px) and (orientation:portrait){
+ .snowReadout8{top:calc(var(--y) + 94px);bottom:auto;left:var(--x);transform:none;max-width:calc(100vw - 25px)}
+ .snowNote8{font-size:.84rem}
+}

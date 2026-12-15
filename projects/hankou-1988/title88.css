@@ -79,6 +79,4 @@
 }
 @media(max-height:680px) and (orientation:portrait){#title .firsttip {display:none}}
 @media (prefers-reduced-motion:reduce) {#title .cover,#title .boarding,#title button {animation:none;transition:none}}
-
-
 #title .folio a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.26em}

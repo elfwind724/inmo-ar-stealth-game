@@ -11,6 +11,15 @@
 <link rel="stylesheet" href="./city88.css">
 <link rel="stylesheet" href="./story88.css">
 <link rel="stylesheet" href="./title88.css">
+<link rel="stylesheet" href="./race7.css">
+<link rel="stylesheet" href="./ride7.css">
+<link rel="stylesheet" href="./alley7.css">
+<link rel="stylesheet" href="./repair7.css">
+<link rel="stylesheet" href="./life7.css">
+<link rel="stylesheet" href="./streetguide8.css">
+<link rel="stylesheet" href="./tape8.css">
+<link rel="stylesheet" href="./snowfight8.css">
+<link rel="stylesheet" href="./ui8.css">
 </head>
 <body>
 <main id="view" aria-label="老汉口三维街景，拖动转动视角"></main>
@@ -29,7 +38,8 @@
         <circle cx="32" cy="29" r="2.4"/>
       </svg>
     </button>
-    <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button><button id="busTour88" type="button" disabled>台北一村 · 试坐公汽</button></div>
+    <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button><button id="busTour88" type="button" disabled>台北一村 · 试坐公汽</button><button id="snowTour8" type="button" disabled>汉正街 · 试打雪仗</button></div>
+    <button id="activityStart8" type="button" disabled>街坊活动簿</button>
     <div class="firsttip"><span class="desktop">按住方向键移动，拖动画面转身</span><span class="mobile">左手移动，右手拖动画面转身</span></div>
   </div>
   <div class="folio" aria-hidden="true"><span>武汉 · 汉口</span><i></i><a href="/" aria-label="返回 Yiage 项目集">项目集首页</a></div>
@@ -38,6 +48,8 @@
   <div id="goal">
     <div class="statusline"><b aria-hidden="true"></b><span id="status"></span></div>
     <div id="objective" aria-live="polite"></div>
+    <button type="button" id="activityBook8" aria-keyshortcuts="L" hidden>街坊活动簿</button>
+    <button type="button" id="guideStatus8" title="点击取消活动导航" hidden></button>
     <button id="tourView" type="button" hidden>去江边看大桥</button>
   </div>
   <aside class="guide">
@@ -64,13 +76,13 @@
   <div class="pages">
     <div class="controls">
       <h3>怎么逛</h3>
-      <p class="desktop">WASD 或方向键移动，按住 Shift 快跑，拖动画面转身。E 交谈，F 骑车或下车，R 重听，M 切换对白声音，B 切换背景音乐，G 切换天气，V 切换第一／第三人称。</p>
-      <p class="mobile">左手拖动摇杆，右手划动街景转身。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。</p>
+      <p class="desktop">WASD 或方向键移动，按住 Shift 快跑，拖动画面转身。E 交谈，F 骑车或下车，R 重听，M 切换对白声音，B 切换背景音乐，G 切换天气，V 切换第一／第三人称，J 打开随身册，L 打开街坊活动簿。雪仗用 WASD 移动，拖动或方向键瞄准，空格蓄力、C 切换蹲下。</p>
+      <p class="mobile">左手拖动摇杆，右手划动街景转身。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。雪仗仍用左边摇杆移动，右手拖动瞄准，长按投球。</p>
     </div>
     <div id="history"></div>
     <a class="hub-journal-back" href="/">返回项目集首页</a>
     <button type="button" id="titleBack88">回到游戏菜单</button>
-    <button type="button" id="reset">重新开始</button>
+    <button type="button" id="reset">重开第一章</button>
   </div>
 </dialog>
 <dialog id="marblePanel" aria-labelledby="marbleTitle">

@@ -37,6 +37,8 @@ export function busPose(t){
  }
  return {x,z,angle,s,phase,age,door};
 }
+// Exact live poses are exposed on city.traffic; use this helper for independent route simulations.
+export const trafficAt=t=>[busPose(t),busPose(t+cycle*.5)];
 const patterns=[
  [[0,3],[1,2],[2,2],[4,0],[0,2],[1,3],[2,1],[3,0]],
  [[0,2],[1,3],[1,1],[4,0],[0,3],[2,2],[1,2],[4,0]]
@@ -51,13 +53,101 @@ function makeUI(){
   const el=document.createElement(tag);el.className=cl;el.textContent=txt;parent.append(el);return el;
  };
  const pane=make(document.body,'section','city88');pane.hidden=true;pane.setAttribute('aria-label','车厢与售票');
- const top=make(pane,'div','cbTop'),name=make(top,'strong','cbName'),view=make(top,'button','cbView','看车外');
+ // Capture only the open view. The fare buttons, bell and station cards sit above it.
+ const glass=make(pane,'div','cbGlass');glass.setAttribute('aria-hidden','true');
+ const top=make(pane,'div','cbTop'),label=make(top,'div','cbLabel'),name=make(label,'strong','cbName');
+ const hint=make(label,'div','cbHint',window.matchMedia?.('(pointer: coarse)').matches?'滑动画面看窗外':'拖动或按方向键环顾');
+ const angles=make(top,'div','cbAngles');angles.setAttribute('role','group');angles.setAttribute('aria-label','车厢视角');
+ const turns=['左窗','回正','右窗'].map((text,i)=>{
+   const b=make(angles,'button','cbTurn',text);
+   b.title=['看左窗','回到正前方 (Home)','看右窗'][i];b.setAttribute('aria-label',b.title);
+   if(i===1)b.setAttribute('aria-keyshortcuts','Home');
+   return b;
+ });
+ const view=make(top,'button','cbView','看车外');
  const status=make(pane,'div','cbCard'),line=make(status,'div','cbLine'),notice=make(status,'div','cbNotice');
  notice.setAttribute('aria-live','polite');
  const ticket=make(status,'div','cbTicket'),choices=make(status,'div','cbChoices');
  const sells=[1,2,3].map((n)=>make(choices,'button','cbSell'));
  const actions=make(status,'div','cbActions'),exit=make(actions,'button','cbExit','下车'),audio=make(actions,'button','cbAudio','报站：开');
- return {pane,name,view,line,notice,ticket,choices,sells,exit,audio};
+ return {pane,glass,name,hint,angles,turns,view,line,notice,ticket,choices,sells,exit,audio};
+}
+
+// Cabin-only controls. Never write the passenger's street yaw, walking pitch or save.
+function makeCabinLook(ui,active){
+ const {glass,turns}=ui,keys=new Set(),held=new Set(),rest=-.045,limit=Math.PI*.77;
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+ let yaw=0,pitch=rest,target=0,tilt=rest,grab=null,selected=-2;
+ function cancel(){
+   keys.clear();
+   const old=grab;grab=null;
+   if(old&&glass.hasPointerCapture?.(old.id))glass.releasePointerCapture(old.id);
+   glass.classList.remove('cbDragging');
+ }
+ function snap(side=0,instant=false){
+   cancel();
+   target=side*Math.PI/2;tilt=rest;
+   if(instant||reduced?.matches){yaw=target;pitch=tilt;}
+ }
+ function nudge(dx,dy){
+   target=Math.max(-limit,Math.min(limit,target+dx));
+   tilt=Math.max(-.53,Math.min(.30,tilt+dy));
+ }
+ turns.forEach((b,i)=>b.onclick=()=>{if(active())snap(i-1)});
+ glass.addEventListener('pointerdown',e=>{
+   if(!active()||grab||e.button>0||e.isPrimary===false)return;
+   e.preventDefault();keys.clear();target=yaw;tilt=pitch;
+   grab={id:e.pointerId,x:e.clientX,y:e.clientY};
+   glass.setPointerCapture(e.pointerId);glass.classList.add('cbDragging');
+ });
+ glass.addEventListener('pointermove',e=>{
+   if(!active()||!grab||grab.id!==e.pointerId)return;
+   if(e.pointerType==='mouse'&&e.buttons===0){cancel();return;}
+   e.preventDefault();
+   // +X is the front of the vehicle. Positive yaw looks through the +Z doors,
+   // even on the westbound bus. Rightward drags always look to the right.
+   const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+   nudge(dx*Math.max(.0064,Math.min(.0095,3.45/window.innerWidth)),-dy*.0046);
+   yaw=target;pitch=tilt;grab.x=e.clientX;grab.y=e.clientY;
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture']){
+   glass.addEventListener(type,e=>{if(grab?.id===e.pointerId)cancel()});
+ }
+ window.addEventListener('keydown',e=>{
+   // A held arrow must not turn into street movement at an automatic stop.
+   if(!e.repeat)held.delete(e.code);
+   if(!active()){
+     if(held.has(e.code)){e.preventDefault();e.stopImmediatePropagation?.();}
+     return;
+   }
+   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName))return;
+   if(e.code==='Home'){e.preventDefault();if(!e.repeat)snap();return;}
+   if(!/^Arrow(Left|Right|Up|Down)$/.test(e.code))return;
+   e.preventDefault();held.add(e.code);
+   if(grab||e.repeat)return;
+   keys.add(e.code);
+   nudge((Number(e.code==='ArrowRight')-Number(e.code==='ArrowLeft'))*.095,
+         (Number(e.code==='ArrowUp')-Number(e.code==='ArrowDown'))*.055);
+ },true);
+ window.addEventListener('keyup',e=>{keys.delete(e.code);held.delete(e.code)});
+ window.addEventListener('blur',cancel);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+ function frame(dt,eye,aim){
+   const step=Math.max(0,Math.min(.1,dt));
+   if(keys.size)nudge((keys.has('ArrowRight')-keys.has('ArrowLeft'))*2.08*step,
+                      (keys.has('ArrowUp')-keys.has('ArrowDown'))*1.03*step);
+   const follow=reduced?.matches?1:1-Math.exp(-17*step);
+   yaw+=(target-yaw)*follow;pitch+=(tilt-pitch)*follow;
+   const side=Math.abs(pitch-rest)>.09?-2:Math.abs(yaw)<.09?0:Math.abs(Math.abs(yaw)-Math.PI/2)<.09?Math.sign(yaw):-2;
+   if(side!==selected){
+     selected=side;turns.forEach((b,i)=>b.setAttribute('aria-pressed',String(i-1===side)));
+   }
+   // Stand in the rear vestibule between the stanchions. Both side-window
+   // sightlines clear the nearest riders and the centre seam of the doors.
+   eye.set(-2.12,2.13,0);
+   aim.set(eye.x+Math.cos(yaw),eye.y+Math.tan(pitch),eye.z+Math.sin(yaw));
+ }
+ return {frame,cancel,reset:()=>snap(0,true)};
 }
 function models(T,scene,buildHuman,attachWinterCoat){
  const g=new T.Group();g.name='汉口 · 街区公共汽车';scene.add(g);
@@ -132,6 +222,22 @@ function models(T,scene,buildHuman,attachWinterCoat){
    b(0xae9b66,0,2.62,.44*sign,7.35,.048,.05);
    for(const x of [-2.95,-.99,.98,2.95])b(0xb3a777,x,1.69,.44*sign,.04,1.84,.04);
  }
+ // Rubber aisle runner, brass edging, overhead lights and hanging straps.
+ // All share the existing body batches; no light sources or transparent draws.
+ b(0x424943,0,.81,0,8.12,.018,.82);
+ for(const side of [-1,1]){
+   b(0xb9a16c,0,.824,.4*side,8.10,.008,.025);
+   b(0x95866f,0,2.826,.88*side,8.23,.043,.046);
+   for(const x of [-3.42,-1.48,-.47,.52,1.52,2.52]){
+     b(0x77452b,x,2.546,.443*side,.047,.139,.027);
+     b(0xdab879,x,2.499,.443*side,.052,.025,.034);
+     b(0x73513b,x,2.436,.443*side,.153,.025,.031);
+     for(const k of [-1,1])b(0x73513b,x+k*.051,2.466,.443*side,.022,.089,.027,cube,0,k*.65);
+   }
+ }
+ for(const x of [-3.19,-1.11,.97,3.05]){
+   b(metal,x,2.826,0,1.46,.049,.24);b(0xffebbe,x,2.787,0,1.29,.036,.169);
+ }
  b(dark,3.99,1.42,-.54,.32,.17,1.02);b(dark,3.76,1.61,-.58,.41,.051,.41,wheel);
  // The conductor faces the aisle with a cross-body ticket satchel.
  b(0x4e7872,2.32,1.93,.72,.42,.67,.32,ball);
@@ -153,12 +259,42 @@ function models(T,scene,buildHuman,attachWinterCoat){
  b(0x293a43,3.55,2.19,-.63,.21,.022,.29);
  b.finish();
  const doors=new T.Group();doors.name='折门';bus.add(doors);
- const door=batch(doors);
+ // Openings are real gaps, not opaque painted rectangles. Each door leaf
+ // turns about its own hinge; both entrances still cost a single draw per bus.
+ const door=batch(doors),parts=[];
  for(const x of [-2.4,3.6])for(const i of [-1,1]){
-  door(cream,x+i*.29,1.62,1.15,.555,2.01,.07);door(0x4b5f5d,x+i*.29,1.98,1.2,.43,1.025,.03);
-  door(body,x+i*.29,1.07,1.2,.45,.65,.036);
+   const hinge=x+i*.554;
+   function piece(c,dx,y,dz,w,h,d){
+     const local=dx-i*.277;
+     door(c,hinge+local,y,1.15+dz,w,h,d);
+     parts.push({hinge,i,base:new T.Matrix4().makeScale(w,h,d).setPosition(local,y,dz)});
+   }
+   piece(cream,0,1.035,0,.55,.824,.07);piece(body,0,1.07,.04,.445,.63,.028);
+   piece(cream,0,2.554,0,.55,.126,.07);
+   piece(rim,0,1.457,0,.457,.022,.048);piece(rim,0,2.48,0,.457,.022,.048);
+   for(const k of [-1,1]){
+     piece(cream,.25*k,1.969,0,.05,1.049,.07);
+     piece(rim,.218*k,1.969,0,.017,1.03,.048);
+   }
+   piece(dark,-i*.273,1.613,0,.014,1.982,.078);
+   piece(metal,0,1.312,-.059,.318,.034,.068);
  }
  door.finish();
+ const swing=new T.Matrix4();
+ function rig(root){
+   const leaves=root.getObjectByName('折门').children[0];
+   leaves.boundingSphere.radius+=.65;
+   let last=0;
+   function fold(open){
+     if(open===last)return;last=open;
+     parts.forEach(({hinge,i,base},j)=>{
+       swing.makeRotationY(-i*open*1.53).setPosition(hinge,0,1.15).multiply(base);
+       leaves.setMatrixAt(j,swing);
+     });
+     leaves.instanceMatrix.needsUpdate=true;
+   }
+   return {root,fold,seats:seats.map(seat=>root.getObjectByName(seat.name))};
+ }
  plate(bus,4.25,2.689,0,1.61,.4,'台北一村  民生路','公共汽车',Math.PI/2);
  const seats=[];
  const look=[0x436965,0x8d5136,0xa5885e,0x425e73,0x723c35,0x9e8144];
@@ -182,7 +318,7 @@ function models(T,scene,buildHuman,attachWinterCoat){
   const root=new T.Group();root.add(body);g.add(root);root.visible=false;
   root.scale.setScalar(.91+.017*i);people.push({root,limbs,coat:attachWinterCoat?.(T,body,limbs,i%5)});
  }
- return {vehicles:[bus,second].map(root=>({root,doors:root.getObjectByName('折门'),seats:seats.map(seat=>root.getObjectByName(seat.name))})),people};
+ return {vehicles:[bus,second].map(rig),people};
 }
 export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard=()=>{},onExit=()=>{},notify=()=>{}}={}){
  const old=scene.getObjectByName('trolleybus');if(old)old.visible=false;
@@ -190,7 +326,8 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
  const flock=makeSparrows88(T,scene);
  const v=new T.Vector3(),aim=new T.Vector3();
  let t=0,trip=null,waiting=null,external=false,voice=true,stamp='',prevSpeech=null;
- const poses=[busPose(0),busPose(cycle/2)];
+ const cabin=makeCabinLook(ui,()=>!!trip&&!external);
+ const poses=trafficAt(0);
  let audioCtx=null;
  function chime(arrival=true){
    if(!trip||!voice||trip.S.muted)return;
@@ -236,6 +373,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
   ui.exit.textContent=p.door?(paidTo?'现在下车':'先不上车'):request?'取消下站下车':'下一站下车';
   ui.audio.textContent='报站：'+(voice&&!trip.S.muted?'开':'关');ui.audio.disabled=!!trip.S.muted;
   ui.view.textContent=external?'回车厢':'看车外';
+  ui.glass.hidden=ui.angles.hidden=ui.hint.hidden=external;
  }
  function leave(reason){
    if(!trip)return;
@@ -243,7 +381,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
    if(!p.door)return;
    const x=s.x-.5*s.dir,z=s.z;
    Object.assign(S,{x,z,yaw:s.dir>0?Math.PI:0,near:null});
-   trip=null;stamp='';waiting=null;ui.pane.hidden=true;
+   cabin.cancel();trip=null;stamp='';waiting=null;ui.pane.hidden=true;
    document.body.classList.remove('city88-riding');onExit();notify(s.name+' · '+reason);
  }
  function buy(n){
@@ -255,7 +393,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
   updateUI();ui.exit.focus?.();
  }
  ui.sells.forEach((b,i)=>b.onclick=()=>buy(i+1));
- ui.view.onclick=()=>{external=!external;updateUI()};
+ ui.view.onclick=()=>{if(!trip)return;cabin.cancel();external=!external;updateUI()};
  ui.audio.onclick=()=>{voice=!voice;if(!voice&&prevSpeech)globalThis.speechSynthesis?.cancel();updateUI()};
  ui.exit.onclick=()=>{
   if(!trip)return;
@@ -271,7 +409,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
   }
   waiting=null;
   trip={idx,from:s,S,rpg,request:false,paidTo:null};
-  external=false;stamp='';
+  external=false;stamp='';cabin.reset();
   onBoard();ui.pane.hidden=false;document.body.classList.add('city88-riding');
   const f=traffic(s,idx);
   chime();tell(s.name+'，往'+s.to+'方向。下'+f.off+'人，上'+f.on+'人。');updateUI();ui.sells[0].focus?.();
@@ -284,7 +422,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
   for(let i=0;i<f.on;i++)if(age>=2.34+i*.78)on++;
   const model=vehicles[idx];
   model.root.position.set(p.x,0,p.z);model.root.rotation.y=p.angle;
-  model.doors.visible=!p.door;
+  model.fold(p.door?smooth(clip(Math.min(age,hold-age)/.44)):0);
   model.seats.forEach((el,i)=>el.visible=i<f.before-off+on);
   if(!p.door||Math.hypot(S.x-p.x,S.z-p.z)>36)return;
   for(let i=0;i<f.off+f.on&&i<people.length;i++){
@@ -329,16 +467,15 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
    S.x=p.x;S.z=p.z;S.yaw=Math.PI*.5-p.angle;
    if(camera){
     const root=vehicles[trip.idx].root;
-    const outside=external;
-    v.set(outside?-8.65:-2.95,outside?4.18:2.13,outside?4.69:.02);
-    aim.set(outside?.4:4.18,outside?1.35:1.94,outside?0:.07);
+    if(external){v.set(-8.65,4.18,4.69);aim.set(.4,1.35,0);}
+    else cabin.frame(dt,v,aim);
     root.updateMatrixWorld(true);
     camera.position.copy(v.applyMatrix4(root.matrixWorld));
     camera.lookAt(aim.applyMatrix4(root.matrixWorld));
    }
    updateUI();
  }
- return {update,ride,hint,wait,get onboard(){return !!trip}};
+ return {update,ride,hint,wait,get onboard(){return !!trip},get traffic(){return poses}};
 }
 
 // Two small feeding grounds: courtyard crumbs and wharf grain sacks.

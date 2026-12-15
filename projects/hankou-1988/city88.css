@@ -1,7 +1,15 @@
 .city88{position:fixed;inset:0;z-index:81;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:var(--y) var(--r) var(--b) var(--x);color:#fff1d0;pointer-events:none}
 .city88 button{min-height:42px;padding:5px 12px;color:inherit;background:#214a44;border:1px solid #afc4a8;border-radius:4px;font-size:14px;letter-spacing:.01em}
-.cbTop,.cbCard{width:min(580px,100%);background:#132e2cf0;box-shadow:0 4px 20px #091d225c;border:1px solid #ebd3a69c;border-radius:6px;padding:10px 14px;pointer-events:auto}
-.cbTop,.cbActions,.cbChoices{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.cbGlass{position:absolute;inset:0;touch-action:none;pointer-events:auto;cursor:grab;-webkit-touch-callout:none}
+.cbGlass.cbDragging{cursor:grabbing}
+.cbTop,.cbCard{position:relative;width:min(580px,100%);background:#132e2cf0;box-shadow:0 4px 20px #091d225c;border:1px solid #ebd3a69c;border-radius:6px;padding:10px 14px;pointer-events:auto}
+.cbTop,.cbActions,.cbChoices,.cbAngles{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.cbTop{flex:none}
+.cbLabel{flex:1;min-width:0}
+.cbHint{font-size:12px;line-height:1.5;color:#ebd3a6}
+.cbAngles{gap:4px}
+.city88 .cbTurn{min-width:45px;padding-inline:10px;background:#1c3936;border-color:#628581}
+.city88 .cbTurn[aria-pressed="true"]{color:#193432;background:#f7d799;border-color:#fff0ce;box-shadow:inset 0 -3px #b48c57}
 .cbName{font:900 clamp(16px,3.5vw,22px) var(--song);letter-spacing:.045em}
 .cbChoices{flex-wrap:wrap;justify-content:flex-start;margin-bottom:7px}
 .cbLine{font-size:13px;color:#f8d58f;line-height:1.4}
@@ -13,8 +21,25 @@
  .cbCard,.cbTop{padding:6px 8px}.city88 button{min-height:39px;padding:4px 7px;font-size:13px}
  .cbLine{font-size:12px}.cbNotice,.cbTicket{font-size:14px}.cbTicket{padding:4px 6px}.cbChoices{gap:4px}
 }
+@media(max-width:470px),(max-height:480px) and (orientation:landscape){
+ .cbTop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ .cbLabel{display:contents}
+ .cbName{grid-column:1/-1;grid-row:1;font-size:16px;padding-right:62px}
+ .cbView{grid-column:2;grid-row:1;justify-self:end}
+ .cbHint{grid-column:1;grid-row:2;font-size:12px;line-height:1.25}
+ .cbAngles{grid-column:2;grid-row:2;justify-content:flex-end}
+ .city88 .cbTurn{min-width:43px;min-height:42px;padding-inline:5px}
+}
 @media(max-height:480px) and (orientation:landscape){
+ html:has(body.city88-riding),body.city88-riding{touch-action:pan-y}
  .city88{align-items:flex-start;justify-content:flex-start;gap:6px}
- .cbTop,.cbCard{width:min(56%,400px)}.cbTop{padding-block:4px}.cbCard{overflow:auto;touch-action:pan-y}
- .city88 button{min-height:34px}.cbLine{font-size:11px}.cbTicket{font-size:13px}
+ .cbTop,.cbCard{width:min(47%,390px)}.cbTop{padding-block:4px}.cbCard{min-height:0;overflow:auto;touch-action:pan-y}
+ .city88 button,.city88 .cbTurn{min-height:35px}.cbLine{font-size:11px}.cbTicket{font-size:13px}
+}
+@media(max-height:344px) and (orientation:landscape){
+ .cbCard{padding-block:4px}.cbLine{display:none}
+ .cbNotice{font:600 13px/1.35 var(--song);margin:0}
+ .cbTicket{margin:4px 0;padding:3px 4px}
+ .cbChoices{margin-bottom:4px}
+ .city88 .cbSell{font-size:12px;padding-inline:3px}
 }
