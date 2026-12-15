@@ -154,7 +154,7 @@ function touchButton(id,label,ic){
 function hud(){
   return `<div class="at-hud" hidden>
     <div class="at-rim"></div>
-    <div class="at-bull" hidden>胸牌正中 <b>+35</b></div><div class="at-loot-prompt" hidden></div>
+    <div class="at-bull" hidden><span>胸牌正中</span> <b>+35</b></div><div class="at-loot-prompt" hidden></div>
     <div class="at-stage">
       <div class="at-floor"><b></b><strong></strong><span>${icon('bot')}<em></em></span></div>
       <div class="at-bars">
@@ -165,7 +165,17 @@ function hud(){
     <div class="at-boss" hidden><div><span>老板挑战赛</span><b></b></div><i><s></s></i></div>
     <div class="at-streak" hidden></div>
     <div class="at-ret" aria-hidden="true"><div><i></i><i></i><i></i><i></i><b></b></div></div>
-    <div class="at-hitmark" aria-hidden="true"></div>
+    <div class="at-hitmark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" stroke-linecap="square">
+        <path d="M13 13l9 9m20 0 9-9M13 51l9-9m20 0 9 9" stroke="#071533" stroke-width="6"/>
+        <path d="M13 13l9 9m20 0 9-9M13 51l9-9m20 0 9 9" stroke="currentColor" stroke-width="3.6"/>
+        <path class="at-bull-pips" d="m3 32 6-4v8zm58 0-6-4v8zM32 3l-4 6h8zm0 58-4-6h8z" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="at-callout" hidden><b></b><span></span></div>
+    <div class="at-arrival" role="status" aria-atomic="true" hidden>
+      <b></b><div><strong></strong><span></span></div>
+    </div>
     <div class="at-warning" hidden>移出彩圈</div>
     <div class="at-tip" role="status" hidden></div>
     <div class="at-compass" hidden>${icon('arrow')}<span></span></div>
@@ -327,7 +337,41 @@ export function createUI(root, callbacks={}){
     compass:q('.at-compass'), arrow:q('.at-compass svg'), navText:q('.at-compass span'),
     loot:q('.at-loot-prompt'),bull:q('.at-bull'),lift:q('#use'), name:q('#use span'), trigger:q('#fire span')
   };
+  const arrival=q('.at-arrival'), arrivalFloor=q('.at-arrival b'), arrivalName=q('.at-arrival strong'), arrivalBrief=q('.at-arrival span');
+  const callout=q('.at-callout'), callLabel=q('.at-callout b'), callDetail=q('.at-callout span');
+  const hitLabels={hit:['HIT',''],out:['OUT','对手出局'],hurt:['','队服染色']};
+  let lastPulse=null, alternate=false;
   let state={sensitivity:1, reducedMotion:false, sound:true}, mode='', sub='', dead=false;
+  // The frame snapshot owns all timeouts. A new impact id restarts the tick
+  // without forcing layout or allocating any new nodes below the HUD.
+  function impactCue(d){
+    const kind=d.impact?.kind||(d.bullseye?'bullseye':'');
+    if(kind){
+      if(overlay.dataset.hitKind!==kind)overlay.dataset.hitKind=kind;
+      const id=d.impact?.id;
+      if(id!==undefined&&id!==lastPulse){
+        lastPulse=id;alternate=!alternate;
+        overlay.dataset.beat=alternate?'a':'b';
+      }
+    } else if(overlay.hasAttribute('data-hit-kind')){
+      delete overlay.dataset.hitKind;delete overlay.dataset.beat;lastPulse=null;
+    }
+    visible(hudEls.bull,kind==='bullseye'||!!d.bullseye);
+    const label=Object.hasOwn(hitLabels,kind)?hitLabels[kind]:null;
+    visible(callout,!!label&&hudEls.bull.hidden);
+    if(label&&!callout.hidden){text(callLabel,label[0]);text(callDetail,label[1]);}
+    return kind;
+  }
+  function arrivalCue(d,hide){
+    const a=d.arrival;
+    const show=!!a&&!hide;
+    if(show){
+      text(arrivalFloor,pad(a.floor??d.floor)+'F');
+      text(arrivalName,a.name||d.name||'进入下一层');
+      text(arrivalBrief,a.brief||'');
+    }
+    visible(arrival,show);
+  }
   // Mark an image ready only after the browser has decoded a natural size.
   // A missing or malformed asset leaves its independently drawn vector intact.
   function artReady(ev){
@@ -349,13 +393,15 @@ export function createUI(root, callbacks={}){
   function show(next,d={}){
     if(dead)return;
     const keyboard=panel.contains(doc.activeElement)&&doc.activeElement.matches(':focus-visible');
-    const playing=next==='playing';
+    const playing=next==='playing', seamless=playing&&mode==='playing';
     mode=next; sub=''; state={...state,...d}; wrap.dataset.mode=mode;
     flag(wrap,'data-reduced',state.reducedMotion);flag(wrap,'data-mobile',state.mobile);
     visible(overlay,playing); visible(panel,!playing);
     if(playing){
-      panel.replaceChildren();
-      root.querySelector('canvas')?.focus?.({preventScroll:true});
+      if(!seamless){
+        panel.replaceChildren();
+        root.querySelector('canvas')?.focus?.({preventScroll:true});
+      }
       update(state);
     } else draw(keyboard);
   }
@@ -392,13 +438,15 @@ export function createUI(root, callbacks={}){
     e.lift?.setAttribute('aria-label',pickup?'拾取装备':'电梯');
     visible(e.loot,pickup);
     if(pickup)text(e.loot,(mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup);
-    visible(e.bull,d.bullseye);
+    const kind=impactCue(d);
     const danger=!!d.threat&&!cleared;
     visible(e.warning,danger);
-    const msg=danger||cleared||d.bullseye?'':d.charging?'补彩中':d.feedback||'';
+    const duplicate=Object.hasOwn(d,'impact')&&/^(命中|对手出局|队服被染色|胸牌正中)/.test(d.feedback||'');
+    const msg=danger||cleared||!e.bull.hidden||!callout.hidden?'':d.charging?'补彩中':duplicate?'':d.feedback||'';
     text(e.tip,msg); visible(e.tip,!!msg);
     const seeking=!danger&&!cleared&&Number.isFinite(d.targetBearing)&&d.remaining===1;
     visible(e.compass,cleared||seeking);
+    arrivalCue(d,cleared||seeking);
     if(!e.compass.hidden){
       const bearing=cleared?d.bearing:d.targetBearing;
       visible(e.arrow,!ready&&Number.isFinite(bearing));
@@ -406,7 +454,7 @@ export function createUI(root, callbacks={}){
       const cue=d.floor===10?'领取奖励':'使用电梯';
       text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往电梯':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
     }
-    const opening=d.floor===1&&d.time<6&&!cleared&&!danger&&!msg;
+    const opening=d.floor===1&&d.time<6&&!cleared&&!danger&&!msg&&!pickup&&!kind;
     visible(e.hint,opening);
     if(opening){
       const auto=kit==='stream'||kit==='field';

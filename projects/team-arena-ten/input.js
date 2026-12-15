@@ -6,11 +6,12 @@ export function createInput(canvas, root, options = {}) {
   const stick = el('stick'), nub = el('nub'), aim = el('aim');
   const buttons = ['fire', 'aim', 'reload', 'use', 'pause'].map(el).filter(Boolean);
   const cleanup = [], keys = new Set(), fingers = new Map();
+  const touchEdges = new Set(), lastTouch = new WeakMap();
   const previousInput = host.dataset.input;
   let mobile = !!win.matchMedia?.('(pointer:coarse)').matches;
   if (!win.matchMedia) mobile = (win.navigator?.maxTouchPoints || 0) > 0;
   host.dataset.input = mobile ? 'touch' : 'mouse';
-  let mx = 0, my = 0, dx = 0, dy = 0, mouse = 0, drag = null;
+  let mx = 0, my = 0, dx = 0, dy = 0, mouse = 0, mutedMouse = 0, drag = null;
   let focus = false, tap = false, reload = false, interact = false, pause = false;
   let dead = false, lockWanted = false, wasLocked = false;
   const active = () => !dead && (options.isActive?.() ?? true);
@@ -32,8 +33,8 @@ export function createInput(canvas, root, options = {}) {
     style(target, 'userSelect', 'none');
   }
 
-  function has(role) {
-    for (const p of fingers.values()) if (p.role === role) return true;
+  function has(role, includeMuted = false) {
+    for (const p of fingers.values()) if (p.role === role && (includeMuted || !p.muted)) return true;
     return false;
   }
   function paint() {
@@ -46,13 +47,27 @@ export function createInput(canvas, root, options = {}) {
     if (nub) nub.style.translate = '';
     if (stick) stick.style.translate = '';
   }
+  // Crossing an elevator is not a pause. Keep lock, held movement, and the
+  // look finger's last position, but don't carry an action onto the next floor.
+  // E/R stay in keys until keyup, so OS repeats cannot activate them again.
+  function floorBoundary() {
+    dx = dy = 0;
+    focus = tap = reload = interact = pause = false;
+    touchEdges.clear();
+    mutedMouse = mouse & 3;
+    for (const p of fingers.values()) {
+      if (p.role !== 'move' && p.role !== 'look') p.muted = true;
+    }
+    paint();
+  }
   function reset() {
     keys.clear();
+    touchEdges.clear();
     const old = [...fingers];
     fingers.clear();
     for (const [id, p] of old) release(p.target, id);
     restStick();
-    mouse = dx = dy = 0;
+    mouse = mutedMouse = dx = dy = 0;
     drag = null;
     focus = tap = reload = interact = pause = false;
     paint();
@@ -115,11 +130,16 @@ export function createInput(canvas, root, options = {}) {
     if (!active() || !bit(e.button) || e.sourceCapabilities?.firesTouchEvents) return;
     e.preventDefault();
     mode(false);
+    if (mutedMouse & bit(e.button)) return;
     mouse |= bit(e.button);
     if (e.button === 0) tap = true;
     drag = [e.clientX, e.clientY];
   });
-  on(win, 'mouseup', e => { mouse &= ~bit(e.button); if (!mouse) drag = null; });
+  on(win, 'mouseup', e => {
+    mouse &= ~bit(e.button);
+    mutedMouse &= mouse;
+    if (!mouse) drag = null;
+  });
   on(win, 'mousemove', e => {
     if (!active() || mobile) return;
     if (locked()) {
@@ -127,7 +147,7 @@ export function createInput(canvas, root, options = {}) {
       dy += e.movementY || 0;
     } else if (mouse && drag) {
       // The button may have been released outside an embedded game frame.
-      if (e.isTrusted && e.buttons === 0) { mouse = 0; drag = null; return; }
+      if (e.isTrusted && e.buttons === 0) { mouse = mutedMouse = 0; drag = null; return; }
       dx += e.clientX - drag[0];
       dy += e.clientY - drag[1];
       drag = [e.clientX, e.clientY];
@@ -162,7 +182,7 @@ export function createInput(canvas, root, options = {}) {
     const role = target === canvas
       ? (e.clientX < rect.left + rect.width * 0.44 ? 'move' : 'look') : target.id;
     e.preventDefault();
-    if (has(role)) return; // one owner per control, no handoff jump
+    if (target.hidden || target.disabled || has(role, true)) return; // one owner per control, no handoff jump
     const p = { role, target, x:e.clientX, y:e.clientY, moved:0, start:e.timeStamp };
     fingers.set(e.pointerId, p);
     try { target.setPointerCapture(e.pointerId); } catch {}
@@ -171,12 +191,15 @@ export function createInput(canvas, root, options = {}) {
       p.homeX = p.x; p.homeY = p.y;
       p.scale = options.touchScale ?? Math.min(4, Math.max(2.2, 1256 / Math.min(rect.width, rect.height)));
     }
-    action(role);
+    if (target !== canvas) {
+      lastTouch.set(target, win.performance.now());
+      touchEdges.add(role);
+    }
     paint();
   }
   function move(e) {
     const p = fingers.get(e.pointerId);
-    if (!p || !active()) return;
+    if (!p || p.muted || !active()) return;
     e.preventDefault();
     const x = e.clientX - p.x, y = e.clientY - p.y;
     if (p.role === 'move') {
@@ -203,7 +226,9 @@ export function createInput(canvas, root, options = {}) {
     release(p.target, e.pointerId);
     if (p.role === 'move') restStick();
     const cancelled = e.type !== 'pointerup';
-    if (cancelled && p.role === 'fire') tap = false;
+    if (p.target !== canvas) lastTouch.set(p.target, win.performance.now());
+    if (p.muted) { paint(); return; }
+    if (cancelled) touchEdges.delete(p.role);
     if (p.role === 'aim' && !cancelled && active() && p.moved < 10 && e.timeStamp - p.start < 270) {
       focus = !focus;
     }
@@ -220,14 +245,16 @@ export function createInput(canvas, root, options = {}) {
     on(button, 'click', e => {
       // Pointer touches are already handled on contact. Support desktop clicks
       // and keyboard activation, without replaying the subsequent touch click.
-      if (!active() || e.pointerType === 'touch' || e.pointerType === 'pen' || (mobile && e.detail !== 0)) return;
+      if (!active() || button.hidden || button.disabled || e.sourceCapabilities?.firesTouchEvents ||
+          e.pointerType === 'touch' || e.pointerType === 'pen' ||
+          (mobile && (e.detail !== 0 || win.performance.now() - lastTouch.get(button) < 450))) return;
       if (button === aim) { focus = !focus; paint(); }
       else action(button.id);
     });
   }
   function read() {
     if (!active()) {
-      if (keys.size || fingers.size || focus || mouse || dx || dy || tap || pause || reload || interact) reset();
+      if (keys.size || fingers.size || touchEdges.size || focus || mouse || dx || dy || tap || pause || reload || interact) reset();
       return {moveX:0, moveY:0, lookX:0, lookY:0, fire:false, aim:false, reload:false, interact:false, pause:false};
     }
     const held = (a,b) => Number(keys.has(a) || keys.has(b));
@@ -235,8 +262,11 @@ export function createInput(canvas, root, options = {}) {
     const y = my + held('KeyW','ArrowUp') - held('KeyS','ArrowDown');
     const n = Math.max(1, Math.hypot(x,y));
     const state = {moveX:x/n, moveY:y/n, lookX:dx, lookY:dy,
-      fire:tap || !!(mouse & 1) || has('fire'),
-      aim:focus || !!(mouse & 2) || has('aim'), reload, interact, pause};
+      fire:tap || !!(mouse & ~mutedMouse & 1) || has('fire') || touchEdges.has('fire'),
+      aim:focus || !!(mouse & ~mutedMouse & 2) || has('aim'),
+      reload:reload || touchEdges.has('reload'), interact:interact || touchEdges.has('use'),
+      pause:pause || touchEdges.has('pause')};
+    touchEdges.clear();
     dx = dy = 0;
     tap = reload = interact = pause = false;
     return state;
@@ -250,5 +280,5 @@ export function createInput(canvas, root, options = {}) {
     if (previousInput == null) delete host.dataset.input;
     else host.dataset.input = previousInput;
   }
-  return {read, reset, lock, unlock, destroy, get mobile() { return mobile; }};
+  return {read, reset, floorBoundary, lock, unlock, destroy, get mobile() { return mobile; }};
 }

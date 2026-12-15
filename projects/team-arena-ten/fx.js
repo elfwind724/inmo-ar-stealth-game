@@ -1,3 +1,4 @@
+import {FEEL,playPaint,playPaintHit} from './paintfeel.js';
 // Recreational paint-tag art. All shapes, motion, and sounds are generated here.
 // Baked vertex colours keep the team players legible across all ten palettes.
 const TAU = Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -5,6 +6,15 @@ const COLORS={ink:0x102339,steel:0x325274,white:0xfff6d9,mint:0x8dffeb,blue:0x06
   orange:0xff6831,peach:0xffb67e,pink:0xff397a,gold:0xffc334,acid:0xd5ff6d,black:0x121731};
 const {ink,steel,white,mint,blue,teal,orange,peach,pink,gold,acid,black}=COLORS;
 
+// Shared shape dimensions for the arcade mitts, support pads, and shell.
+// All animation runs on their common parent; no independent hand drift.
+const profiles={
+  sidearm:{front:-.055,rear:.048,edge:-.094,tip:-.159,end:.104},
+  field:{front:-.144,rear:.074,edge:-.199,tip:-.314,end:.13},
+  precision:{front:-.172,rear:.074,edge:-.229,tip:-.35,end:.13},
+  scatter:{front:-.13,rear:.074,edge:-.183,tip:-.272,end:.13},
+  stream:{front:-.118,rear:.07,edge:-.172,tip:-.25,end:.126}
+};
 function makeArt(T,own) {
   // Assemble many small pieces into one geometry for each animated part.
   const primitives = new Map(), v=new T.Vector3(), n=new T.Vector3(), mat=new T.Matrix4(),
@@ -260,35 +270,36 @@ function makeArt(T,own) {
         const flare=id==='scatter'?.014:id==='sidearm'?-.009:0;
         // Flat-ended sports housing. The bright trim, clear paint pod and
         // numbered meter stay readable as the player raises the toy.
-        const nose=id==='sidearm'?-.245:id==='precision'?-.331:-.299;
-        const edge=id==='sidearm'?-.159:-.202;
+        const {front,rear,edge,tip:nose,end}=profiles[id];
         const w=.067+flare*.6;
-        box(rubber,0,-.016,(edge+.091)*.5,.137,.104,.091-edge);
-        box(blue,0,.009,(edge+.107)*.5,.143,.094,.107-edge);
-        loft(blue,[[edge-.028,.053,.053,-.013],[edge-.01,.077,.062,-.011],[edge+.025,.08,.064,-.011],
-          [.068,.081,.066,-.009],[.111,.075,.06,-.007]],8,true);
-        box(teal,0,-.048,.041,.151,.053,.187);
-        box(ink,0,.003,.119,.139,.124,.077);
-        box(rubber,0,.001,.16,.128,.111,.021);
-        box(orange,0,.003,.144,.142,.129,.009);
-        box(ink,0,.013,.172,.101,.066,.009);
-        box(teal,0,.019,.178,.092,.046,.005);
-        box(0x13252c,0,.019,.182,.087,.038,.005);
-        for(let n=0;n<6;n++)box(n<2?orange:trim,-.034+n*.013,.028,.186,.007,.007,.002);
+        // The deck slopes away at the back. Its meter sits at the top rather
+        // than hiding most of the player's palm behind a tall flat rectangle.
+        loft(rubber,[[edge-.022,.038,.034,-.012],[edge,.061,.044,-.012],[edge+.033,.067,.05,-.012],
+          [end-.056,.068,.053,-.009],[end-.019,.06,.041,-.003],[end,.044,.028,.007],[end+.008,.01,.01,.009]],10,true);
+        loft(blue,[[edge-.016,.044,.028,-.02],[edge,.063,.042,-.02],[edge+.021,.071,.047,-.02],
+          [end-.067,.072,.047,-.017],[end-.032,.066,.038,-.012],[end-.016,.06,.027,-.005]],10,true);
+        box(teal,0,-.026,(edge+end-.036)*.5,.121,.048,end-edge-.036);
+        const mid=(edge+end-.054)*.5;
         for(const k of [-1,1]){
-          box(teal,k*.072,.006,-.035,.018,.077,.273);
-          box(orange,k*.076,.037,-.034,.021,.009,.294);
-          box(trim,k*.078,-.023,-.04,.013,.008,.249);
-          // Soft, contoured side pads above the player's hands.
-          tube(rubber,[.069*k,-.027,.079],[.073*k,-.016,-.179],.026,.021);
-          for(let t=0;t<6;t++)box(ink,.083*k,.001,.008+.014*t,.009,.04,.007,-.23,0,0);
-          bud(rubber,.087*k,.024,.063,.022,.023,.037,.11,0,-.23*k);
-          bud(safety,.094*k,.04,.062,.016,.011,.023,.17,0,-.23*k);
-          box(trim,.074*k,.029,.115,.008,.018,.053);
+          box(teal,k*.062,.003,mid,.018,.057,end-edge-.054);
+          box(orange,k*.066,.028,mid,.012,.01,end-edge-.053);
+          box(trim,k*.068,-.013,mid,.009,.005,end-edge-.057);
+          for(let t=0;t<5;t++)box(ink,.072*k,.005,rear-.052+.012*t,.006,.029,.005,-.23,0,0);
+          tube(rubber,[.055*k,-.048,rear+.03],[.053*k,-.042,front-.014],.013,.014,8);
+          box(trim,k*.048,.015,end-.02,.009,.012,.02);
         }
-        box(ink,0,-.066,-.142,.151,.08,.109);
-        box(teal,0,-.098,-.143,.158,.04,.113);
-        for(let j=0;j<4;j++)box(rubber,-.078,-.063,-.177+j*.023,.012,.069,.01);
+        const rearDeck=end-.034;
+        box(ink,0,.018,rearDeck,.114,.033,.084,.46);
+        box(orange,0,.021,rearDeck,.108,.033,.075,.46);
+        box(rubber,0,.026,rearDeck,.102,.032,.069,.46);
+        box(0x1c333b,0,.044,rearDeck+.006,.085,.004,.044,.46);
+        for(let n=0;n<6;n++)box(n<2?orange:trim,-.031+n*.012,.053,rearDeck-.004,.007,.002,.008,.46);
+        // Shaped cushioned pads are separate visible render meshes below.
+        box(ink,.025,-.052,rear,.108,.043,.086);
+        box(orange,.028,-.166,rear,.106,.012,.078);
+        box(ink,-.001,-.05,front,.124,.025,.088);
+        box(orange,0,-.109,front,.115,.011,.081);
+        for(let j=0;j<3;j++)box(teal,-.064,-.055,front-.028+j*.027,.006,.024,.009);
         // Compact orange foam bumper at the front, without a large hoop.
         cyl(blue,0,.014,(nose+edge)/2,w*.72,edge-nose,w*.72,Math.PI/2);
         cyl(safety,0,.014,nose+.013,w*.82,.052,w*.82,Math.PI/2);
@@ -301,11 +312,9 @@ function makeArt(T,own) {
         ring(ink,0,.108,-.043,.046,.003,0,TAU,Math.PI/2);
         for(let j=0;j<5;j++)box(white,.012,.082+.005*j,.007,j%2?.009:.014,.0018,.003);
         for(const k of [-1,1])tube(trim,[k*.052,.073,-.043],[k*.046,.107,-.043],.003,.003,6);
-        // Matte mould lines plus a distinct profile for each paint colour.
-        box(ink,0,.075,.063,.081,.021,.062);
-        for(let j=0;j<5;j++)box(j===0?orange:trim,-.024+j*.011,.086,.071,.006,.002,.017,0,.31);
+        // Different crests remain legible above a common colour window.
         if(id==='sidearm'){
-          for(const k of [-1,1])tube(orange,[k*.072,.032,-.062],[k*.071,.047,-.133],.012,.008,8);
+          for(const k of [-1,1])tube(orange,[k*.061,.032,-.014],[k*.058,.042,-.087],.012,.008,8);
         }else if(id==='scatter'){
           for(const k of [-1,1])bud(orange,.077*k,.037,-.105,.031,.035,.084,.11,.07*k);
           for(let j=0;j<8;j++){
@@ -328,50 +337,59 @@ function makeArt(T,own) {
     const cases=Object.fromEntries(['field','sidearm','scatter','stream','precision'].map(id=>[id,casing(id)]));
     const projector=cases.field;
     const handL=0xd69772, handR=0xdba380, knuckle=0xe2b293;
-    const arms=batch(({tube,bud,sphere,box})=>{
-      // Left palm cups the outer hoop; the right hand steadies the reader.
-      for(const s of [-1,1]){
-        const left=s<0;
-        const palm=left?[-.088,-.062,-.142]:[.107,-.049,.071];
-        const wrist=left?[-.164,-.099,-.058]:[.176,-.103,.145];
-        const cuff=left?[-.235,-.123,.016]:[.21,-.136,.185];
-        const end=left?[-.49,-.287,.196]:[.38,-.275,.269];
-        const a=left?handL:handR;
-        tube(a,palm,wrist,.049,.048);
-        tube(a,wrist,cuff,.047,.054);
-        sphere(a,...wrist,.049,.048,.049);
-        sphere(a,...cuff,.055,.054,.055);
-        sphere(a,...palm,.052,.051,.066,0,.36*s,.19*s);
-        const mix=(f)=>cuff.map((v,i)=>v+(end[i]-v)*f);
-        tube(ink,cuff,mix(1.18),.057,.10);
-        tube(0x345c68,mix(.035),mix(1.21),.065,.11);
-        tube(0x07304b,mix(.16),mix(.28),.07,.075);
-        tube(white,mix(.165),mix(.2),.071,.074);
-        tube(blue,mix(.27),mix(.31),.074,.076);
-        tube(0x596f76,mix(-.03),mix(.065),.066,.068);
-        // Wrist marker and pulse-shaped badge.
-        const strap=mix(.46);
-        tube(0x234351,mix(.36),mix(.58),.079,.087);
-        box(ink,strap[0]-.015*s,strap[1]+.06,strap[2],.073,.026,.059,.28,.45*s,-.12*s);
-        box(mint,strap[0]-.014*s,strap[1]+.076,strap[2],.033,.005,.016,.28,.45*s,-.12*s);
-        for(let j=0;j<4;j++){
-          const z=palm[2]-.049+.026*j, len=j===3?.79:1;
-          const base=[palm[0]+s*.022,-.06,z];
-          const bend=[palm[0]+s*(.032+.002*j),.003-(1-len)*.07,z-.003];
-          const tip=[palm[0]+s*.004,.022-(1-len)*.087,z-.004];
-          tube(a,base,bend,.014,.012,8);
-          tube(handR,bend,tip,.012,.011,8);
-          bud(j%2===0?handR:knuckle,...bend,.0135,.0135,.012);
-          bud(knuckle,...tip,.012,.012,.012);
+    function gloves(id){
+      const {front,rear}=profiles[id];
+      return batch(({tube,bud,sphere,box})=>{
+        for(const side of [-1,1]){
+          const left=side<0,material=left?handL:handR;
+          const palm=left?[-.096,-.079,front]:[.115,-.104,rear];
+          const wrist=left?[-.166,-.107,(front+.018)*.52]:[.164,-.128,rear+.068];
+          const cuff=left?[-.235,-.123,.016]:[.21,-.136,.185];
+          const end=left?[-.451,-.307,.163]:[.362,-.285,.238];
+          tube(material,palm,wrist,.032,.046);
+          tube(material,wrist,cuff,.046,.054);
+          sphere(material,...wrist,.047,.046,.046);
+          sphere(material,...cuff,.055,.054,.055);
+          const mix=f=>cuff.map((v,i)=>v+(end[i]-v)*f);
+          tube(ink,cuff,mix(1.18),.057,.1);
+          tube(0x345c68,mix(.035),mix(1.21),.065,.11);
+          tube(0x07304b,mix(.16),mix(.28),.07,.075);
+          tube(white,mix(.165),mix(.2),.071,.074);
+          tube(blue,mix(.27),mix(.31),.074,.076);
+          tube(0x596f76,mix(-.03),mix(.065),.066,.068);
+          const strap=mix(.46);
+          tube(0x234351,mix(.36),mix(.58),.079,.087);
+          box(ink,strap[0]-.015*side,strap[1]+.06,strap[2],.073,.026,.059,.28,.45*side,-.12*side);
+          box(mint,strap[0]-.014*side,strap[1]+.076,strap[2],.033,.005,.016,.28,.45*side,-.12*side);
+          // Each digit is made from three tapered segments with rounded joints.
+          for(let j=0;j<4;j++){
+            const z=front-.034+.023*j,y=-.073-.022*j,short=j===3?.013:0;
+            const joints=left?[
+              [-.092,-.085,z],[-.07,-.117,z-.003],[-.039,-.122,z-.002],[-.014-short,-.116,z]
+            ]:[
+              [.112,y,rear-.018],[.101,y,rear-.046],[.076,y,rear-.055],[.046+short,y,rear-.055]
+            ];
+            for(let h=0;h<3;h++){
+              tube(material,joints[h],joints[h+1],.0125-.0007*h,.012-.0007*h,8);
+              bud(h===2?knuckle:handR,...joints[h+1],.0117,.0116,.0115);
+            }
+          }
+          const handArc=left?[
+            [-.108,-.071,front+.019],[-.095,-.039,front+.029],[-.086,-.01,front+.011],[-.083,.006,front-.012]
+          ]:[
+            [.119,-.082,rear+.026],[.096,-.065,rear+.054],[.063,-.05,rear+.06],[.037,-.035,rear+.057]
+          ];
+          for(let j=0;j<3;j++){
+            tube(handR,handArc[j],handArc[j+1],.023-j*.002,.021-j*.002,10);
+            sphere(handR,...handArc[j+1],.021-.002*j,.021-.002*j,.021-.002*j);
+          }
+          const tip=handArc[3];
+          bud(0xf1c8a8,tip[0]+(left?-.013:.001),tip[1]+.005,tip[2]+(left?.001:.014),left?.004:.01,.01,left?.012:.004,-.28,.15);
         }
-      }
-    });
-    const thumbs=[-1,1].map(s=>batch(({tube,bud})=>{
-      const A=[0,0,0],B=[-.009*s,.035,-.033],C=[-.036*s,.057,-.065];
-      tube(handR,A,B,.026,.021,10);bud(handR,...A,.026,.026,.025);
-      tube(handR,B,C,.021,.0165,10);bud(handR,...B,.021,.021,.021);bud(knuckle,...C,.016,.017,.017);
-      bud(0xffd5ad,C[0]+s*.003,C[1]+.013,C[2]+.001,.01,.005,.011,.5,.15,.1*s);
-    }));
+      });
+    }
+    const glovesById=Object.fromEntries(Object.keys(cases).map(id=>[id,gloves(id)]));
+    const arms=glovesById.field;
     const charger=batch(({ring,gem})=>{
       for(let j=0;j<3;j++){
         const a=j*TAU/3;
@@ -379,7 +397,7 @@ function makeArt(T,own) {
         gem(white,.055*Math.cos(a),.055*Math.sin(a),0,.005,.01,.006);
       }
     });
-    return {projector,cases,arms,thumbs,charger};
+    return {projector,cases,arms,glovesById,charger};
   }
   const bots={};
   for(const t of ['scout','sentry','guard','boss'])bots[t]=sentinel(t);
@@ -426,23 +444,8 @@ function soundKit(){
   function event(type,kit){
     if(!enabled||!ac||ac.state!=='running')return;
     switch(type){
-      case 'pulse':
-        // Non-realistic arcade notes; every card has a recognisable cadence.
-        if(kit==='sidearm'){
-          tone(988,1318,.094,.121);tone(1568,1568,.096,.062,'sine',.057);
-        }else if(kit==='scatter'){
-          tone(196,104,.162,.156,'triangle');tone(523,392,.135,.074,'triangle',.024);
-          tone(659,523,.121,.073,'sine',.055);tone(784,659,.102,.064,'sine',.079);
-        }else if(kit==='stream'){
-          tone(530,790,.059,.084,'sine');tone(1110,668,.041,.044,'triangle',.017);
-        }else if(kit==='precision'){
-          tone(1175,294,.228,.128,'sine');tone(1480,1568,.276,.055,'sine',.053);
-          tone(1976,1976,.195,.035,'sine',.129);
-        }else{
-          tone(720,190,.115,.115,'triangle');tone(1080,680,.07,.043);
-        }break;
-      case 'hit':tone(430,141,.077,.125);tone(1200,1680,.075,.057);tone(1540,1740,.075,.049,'sine',.036);break;
-      case 'bullseye':tone(392,179,.103,.123);tone(1175,1318,.084,.085);tone(1568,1760,.133,.095,'sine',.052);break;
+      case 'pulse':playPaint(ac,bus,kit,{active,gain:.94});break;
+      case 'hit':case 'bullseye':playPaintHit(ac,bus,kit,{active,bullseye:type==='bullseye',gain:.97});break;
       case 'down':tone(587,783,.113,.104);tone(880,1175,.18,.12,'sine',.068);break;
       case 'warning':
         if(ac.currentTime<warningAt)break;
@@ -500,8 +503,8 @@ export function createFX(T,scene,camera){
   const shell=own(new T.MeshLambertMaterial({vertexColors:true,fog:false,toneMapped:false,emissive:0x15120e}));
   const polymer=own(new T.MeshPhongMaterial({vertexColors:true,fog:false,toneMapped:false,
     specular:0x252a2e,shininess:28,emissive:0x101416}));
-  const project=mesh(rig,art.view.projector,polymer);
-  const arms=mesh(rig,art.view.arms,shell);
+  const project=mesh(rig,art.view.projector,polymer);project.name='TAG · sports shell';
+  const arms=mesh(rig,art.view.arms,shell);arms.name='TAG · forearms and fingers';
   const glass=mesh(rig,own(new T.CylinderGeometry(.047,.053,.034,24)),
     basic(0xb6f0f3,{fog:false,transparent:true,opacity:.205,depthWrite:false}));
   glass.name='TAG · clear paint window';glass.position.set(0,.092,-.043);
@@ -512,15 +515,39 @@ export function createFX(T,scene,camera){
     const stain=mesh(rig,art.stain,basic(i%2?0x9aff44:0x31efff,{fog:false}));
     stain.name='TAG · sleeve paint';stain.visible=false;
     const n=new T.Vector3(i%2?.47:.23,i%2?.22:.49,.86).normalize();
-    stain.position.set(-.235-.255*f,-.123-.164*f,.016+.18*f).addScaledVector(n,.074+.033*f);
+    stain.position.set(-.235-.216*f,-.123-.184*f,.016+.147*f).addScaledVector(n,.074+.033*f);
     stain.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),n);
     stain.scale.setScalar(i%2?.16:.24);return stain;
   });
-  const thumbs=art.view.thumbs.map((g,i)=>{
-    const thumb=mesh(rig,g,shell);
-    thumb.position.set(i?.136:-.125,i?-.019:-.028,i?.156:-.066);
-    return thumb;
+  const padMat=basic(0x304a54);
+  const palmGeometry=own(new T.SphereGeometry(1,20,12));
+  const pads=[-1,1].map(side=>{
+    const left=side<0,label=left?'left':'right';
+    const pad=mesh(rig,own(new T.BoxGeometry(left?.126:.112,left?.056:.12,left?.092:.086)),padMat);
+    const palm=mesh(rig,palmGeometry,own(new T.MeshLambertMaterial({color:left?0xd69772:0xdba380,toneMapped:false,fog:false})));
+    palm.scale.set(left?.033:.034,left?.039:.046,left?.052:.046);
+    palm.name='TAG · '+label+' palm';pad.name='TAG · '+label+' pad';
+    const skin=group(palm,palm.name+' contact'),surface=group(pad,pad.name+' contact');
+    skin.position.set(-side,0,0);surface.position.set(side*(left?.063:.056),0,0);
+    return {palm,pad,left};
   });
+  function selectKit(id){
+    const profile=profiles[id]||profiles.field;
+    project.geometry=art.view.cases[id]||art.view.projector;
+    arms.geometry=art.view.glovesById[id]||art.view.arms;
+    for(const {left,pad,palm} of pads){
+      if(left){
+        pad.position.set(0,-.079,profile.front);
+        palm.position.set(-.096,-.079,profile.front);
+      }else{
+        pad.position.set(.025,-.104,profile.rear);
+        palm.position.set(.115,-.104,profile.rear);
+      }
+    }
+    meter.position.set(0,.044,profile.end-.013);meter.rotation.x=.46;
+    charger.position.z=profile.edge-.002;
+    return profile;
+  }
   const meter=mesh(rig,own(new T.BoxGeometry(.076,.008,.002)),basic(mint,{fog:false}));
   meter.position.set(0,.012,.186);
   const charger=mesh(rig,art.view.charger,shell);
@@ -675,7 +702,9 @@ export function createFX(T,scene,camera){
     for(let i=0;i<count;i++){
       const ink=inkSpecks[nextInk++%inkSpecks.length];
       ink.age=0;ink.id=id;ink.rank=i/count;ink.angle=TAU*i/count+twist;
-      ink.life=id==='precision'?.199:id==='stream'?.107:.146;
+      const feel=FEEL[id]||FEEL.field;
+      ink.life=clamp(feel.duration*1.06,.09,.252);
+      ink.spread=feel.spread;
       ink.length=length;ink.p.copy(from);ink.v.copy(to).sub(from).normalize();
       ink.right.set(1,0,0).applyQuaternion(camera.quaternion);ink.up.set(0,1,0).applyQuaternion(camera.quaternion);
       ink.color=i===0?white:tint;
@@ -689,7 +718,7 @@ export function createFX(T,scene,camera){
       const spread=d==='scatter'?.209:d==='sidearm'?.089:d==='precision'?.01:d==='stream'?.047:.056;
       const dist=d==='precision'?.16+.73*m.rank+.10*f:d==='stream'?.09+.49*m.rank+.39*f:.12+.79*f;
       const a=m.angle+(d==='stream'?f*5.5:d==='field'?f*1.8:0);
-      const radius=spread*(.23+.77*f)*Math.min(1,m.length);
+      const radius=spread*(.23+.77*f)*Math.min(1,m.length)*Math.sqrt(m.spread);
       dummy.position.copy(m.p).addScaledVector(m.v,m.length*dist)
         .addScaledVector(m.right,Math.cos(a)*radius).addScaledVector(m.up,Math.sin(a)*radius);
       const w=(d==='scatter'?.021:d==='sidearm'?.013:.009)*Math.min(1,(1-f)*2.5);
@@ -760,7 +789,7 @@ export function createFX(T,scene,camera){
   function reset(s){
     aim=0;pulse=0;tilt=0;walk=0;walkAmt=0;dead=false;rig.visible=true;
     sleeveCursor=0;for(const mark of sleeveMarks)mark.visible=false;
-    project.geometry=art.view.cases[s.loadout]||art.view.projector;
+    selectKit(s.loadout);
     for(const a of [...streaks,...ripples]){a.node.visible=false;a.life=0;}
     for(const a of sparkState)a.life=0;
     sparks.visible=false;sparks.count=0;mist.visible=false;mist.count=0;
@@ -778,7 +807,7 @@ export function createFX(T,scene,camera){
       slot.main.visible=!!b&&b.hp>0;slot.focus.visible=false;
       slot.lastWindup=0;slot.oldPhase=1;slot.cue.visible=slot.source.visible=slot.back.visible=slot.hp.visible=false;
       slot.track.visible=slot.recovery.visible=slot.dock.visible=false;
-      slot.tagTime=0;slot.markCursor=0;slot.stride=0;slot.gait=0;
+      slot.tagTime=0;slot.markCursor=0;slot.stride=0;slot.gait=0;slot.swing=null;slot.nextFoot=0;slot.heading=null;
       slot.since=10;slot.amount=0;slot.before=0;slot.strong=false;slot.dir=1;
       slot.bib.position.set(0,0,0);slot.bib.rotation.set(0,0,0);slot.stamp.visible=false;
       slot.lastMark=null;
@@ -788,6 +817,8 @@ export function createFX(T,scene,camera){
       slot.hull.geometry=model.body;slot.hoops.geometry=model.orbit;
       slot.prevX=b.x;slot.prevZ=b.z;
       for(const leg of slot.legs){
+        leg.shoe.name=leg.side===-1?'TAG · left shoe':'TAG · right shoe';
+        leg.shoe.userData.planted=true;leg.ready=false;
         leg.thigh.geometry=model.thigh;leg.calf.geometry=model.calf;leg.shoe.geometry=model.shoe;
       }
       slot.hoops.rotation.set(0,0,0);
@@ -825,27 +856,94 @@ export function createFX(T,scene,camera){
       s.stamp.rotation.z=s.dir*(reduced?0:.101*life);
     }
     s.since=Math.min(10,age+dt);
-    const delta=Math.hypot(b.x-s.prevX,b.z-s.prevZ);
-    s.prevX=b.x;s.prevZ=b.z;s.stride+=Math.min(delta,.15)*6.4;
-    const walking=delta>.0001&&b.hp>0&&!recovering;
-    if(freeze)return;
-    s.gait+=(Number(walking)-s.gait)*(1-Math.exp(-dt*17));
-    const stride=Math.sin(s.stride)*s.gait*(reduced?.32:1);
-    const chest=s.body.position.y/s.size,heel=-chest+.088;
-    const crouch=clamp((1.228-chest)/.51,0,1);
-    for(const l of s.legs){
-      const k=l.side,step=stride*k;
-      const catching=k===s.dir?shuffle:0;
-      const footX=k*(.183+crouch*.035+catching*.046);
-      const footY=heel+Math.max(0,Math.cos(s.stride)*k)*s.gait*(reduced?.019:.104)+catching*.062;
-      const footZ=k*.064+step*.195-crouch*.095-catching*.149;
-      const kneeY=(-.346+footY)*.5;
-      const kneeZ=.064+footZ*.49+crouch*.235+.034*s.gait+shuffle*.048;
-      const kneeX=k*(.145+crouch*.066);
-      limb(l.thigh,k*.112,-.342,0,kneeX,kneeY,kneeZ);
-      limb(l.calf,kneeX,kneeY,kneeZ,footX,footY,footZ);
-      l.shoe.position.set(footX,footY-.088,footZ);l.shoe.rotation.y=.155*k;
+    // Anchors and swing endpoints live in arena space, not in the torso.
+    // Even a quick sideways turn does not drag the planted shoe across the floor.
+    const dx=b.x-s.prevX,dz=b.z-s.prevZ,d=Math.hypot(dx,dz);
+    s.prevX=b.x;s.prevZ=b.z;
+    const yaw=s.body.rotation.y,cy=Math.cos(yaw),sy=Math.sin(yaw);
+    const speed=dt>0?d/dt:0,walking=speed>.035&&!tagged&&d<.95;
+    const run=clamp((speed-1.15)/2.8,0,1);
+    const pace=(.32+.412*run)*s.size;
+    const vx=walking?dx/d:0,vz=walking?dz/d:0;
+    const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+    if(s.heading===null||d>=.95){
+      s.heading=yaw;s.swing=null;s.reverse=false;
+      for(const l of s.legs)l.ready=false;
     }
+    // Feet follow the route (including lateral travel); the shoulders turn
+    // independently to keep a readable scoreboard during a moving gesture.
+    const travel=Math.atan2(vx,vz);
+    // Backpedal at a retreat rather than rotating the knees through the
+    // torso. Hysteresis keeps a sideways jog from flipping feet each frame.
+    if(!walking)s.reverse=false;
+    else if(Math.cos(travel-yaw)<-.43)s.reverse=true;
+    else if(Math.cos(travel-yaw)>.19)s.reverse=false;
+    const facing=travel+(s.reverse?Math.PI:0);
+    const goal=walking?yaw+clamp(wrap(facing-yaw),-1.54,1.54):yaw;
+    const turn=clamp(wrap(goal-s.heading),-dt*7.8,dt*7.8);
+    s.heading+=turn;
+    const rel=wrap(s.heading-yaw),sn=Math.sin(rel),cs=Math.cos(rel);
+    const hx=Math.sin(s.heading),hz=Math.cos(s.heading);
+    s.gait+=((walking?1:0)-s.gait)*(1-Math.exp(-dt*15));
+    const crouch=clamp((1.228-s.body.position.y/s.size)/.51,0,1);
+    const width=(.161+.041*crouch-.043*s.gait)*s.size;
+    let need=0,adjust=null;
+    for(const l of s.legs){
+      const drift=.041*l.side*(1-s.gait);
+      l.homeX=b.x+l.side*width*hz+drift*hx;
+      l.homeZ=b.z-l.side*width*hx+drift*hz;
+      l.toe=s.heading+l.side*.104;
+      if(!l.ready){
+        l.x=l.homeX;l.z=l.homeZ;l.angle=l.toe;l.ready=true;
+      }
+      const error=Math.hypot(l.x-l.homeX,l.z-l.homeZ)+.11*Math.abs(wrap(l.toe-l.angle));
+      if(error>need){need=error;adjust=l;}
+    }
+    if(!s.swing && (walking||need>.081)){
+      const l=walking?s.legs[s.nextFoot]:adjust;
+      l.startX=l.x;l.startZ=l.z;l.startAngle=l.angle;
+      l.phase=0;l.lift=walking?.109+.082*run:.059;
+      s.swing=l;
+    }
+    if(s.swing){
+      const l=s.swing;
+      l.phase=Math.min(1,l.phase+(walking?Math.max(d/pace,dt/.355):dt/.154));
+      const u=l.phase,blend=u*u*(3-2*u);
+      const lead=pace*(1.47-u);
+      l.x=l.startX+(l.homeX+vx*lead-l.startX)*blend;
+      l.z=l.startZ+(l.homeZ+vz*lead-l.startZ)*blend;
+      l.angle=l.startAngle+wrap(l.toe-l.startAngle)*blend;
+      s.stride=(l.side<0?0:Math.PI)+Math.PI*u;
+      if(u>=1){s.nextFoot=l.side<0?1:0;s.swing=null;}
+    }
+    const stride=Math.cos(s.stride)*s.gait*(reduced?.32:1);
+    const bob=(.007-.019*Math.cos(2*s.stride))*s.gait*(reduced?.24:1);
+    s.body.position.y+=bob;
+    const chest=s.body.position.y/s.size,heel=-chest+.088;
+    for(const l of s.legs){
+      const side=l.side,air=l===s.swing;
+      const arc=air?Math.sin(Math.PI*l.phase):0;
+      const lift=air?arc*l.lift*(reduced?.6:1):0;
+      const footX=((l.x-b.x)*cy-(l.z-b.z)*sy)/s.size;
+      const footZ=((l.x-b.x)*sy+(l.z-b.z)*cy)/s.size;
+      const footY=heel+lift;
+      // Sagittal two-link bend with a projected knee pole. A turning torso
+      // never moves a foot that is already supporting the player's weight.
+      const hipX=side*.112*cs,hipZ=-side*.112*sn,hipY=-.343;
+      const ax=footX-hipX,ay=footY-hipY,az=footZ-hipZ;
+      const reach2=Math.max(.0001,ax*ax+ay*ay+az*az);
+      const along=(ax*sn+az*cs)/reach2;
+      const bend=Math.max(.041,Math.sqrt(Math.max(0,.452*.452-reach2*.25))*.86)+shuffle*.019;
+      const kneeX=hipX+ax*.5+(sn-ax*along)*bend+side*.014*cs;
+      const kneeY=hipY+ay*.5-ay*along*bend;
+      const kneeZ=hipZ+az*.5+(cs-az*along)*bend-side*.014*sn;
+      limb(l.thigh,hipX,hipY,hipZ,kneeX,kneeY,kneeZ);
+      limb(l.calf,kneeX,kneeY,kneeZ,footX,footY,footZ);
+      l.shoe.position.set(footX,footY-.088,footZ);
+      l.shoe.rotation.set(air?arc*.24*(1-2*l.phase):0,wrap(l.angle-yaw),0,'YXZ');
+      l.shoe.userData.planted=!air;
+    }
+    if(freeze)return;
     s.hoops.visible=true;
     const outAge=1.28-s.tagTime, salute=tagged?clamp((outAge-.09)/.198,0,1):0;
     const rest=recovering?.34:windup?-.56*windup:-.055+.125*stride;
@@ -855,7 +953,7 @@ export function createFX(T,scene,camera){
     s.bib.position.set(.027*sway,-.014*Math.max(0,kick),-.047*kick);
     s.bib.rotation.x=.105*crouch+(reduced?0:.03*s.gait)-.139*kick;
     s.bib.rotation.z=reduced?0:stride*.029-.087*sway;
-    s.bib.rotation.y=reduced?0:-.115*stride+.023*Math.sin(t*2.1+(b.index||0))+.125*sway;
+    s.bib.rotation.y=.77*sn*s.gait*(1-windup)+(reduced?0:-.115*stride+.023*Math.sin(t*2.1+(b.index||0))+.125*sway);
   }
   function judges(dt,state,reduced){
     for(let i=0;i<state.bots.length;i++){
@@ -910,31 +1008,33 @@ export function createFX(T,scene,camera){
     }
   }
   function view(dt,state,input,reduced){
-    project.geometry=art.view.cases[state.loadout]||art.view.projector;
+    const shape=selectKit(state.loadout);
     const target=(state.aim??input.aim)?1:0;
     aim=reduced?target:aim+(target-aim)*(1-Math.exp(-dt*15));
-    pulse=Math.max(0,pulse-dt*8);
+    const feel=FEEL[state.loadout]||FEEL.field;
+    pulse=Math.max(0,pulse-dt/clamp(feel.duration,.09,.236));
+    const follow=reduced?0:pulse*pulse*feel.kick;
     const moving=clamp((state.speed??Math.hypot(input.moveX||0,input.moveY||0)*5)/5.8,0,1);
     walkAmt+= (moving-walkAmt)*(1-Math.exp(-dt*10));walk+=dt*(5+moving*4);
     const ease=1-aim, motion=reduced?0:ease;
     const focusTan=Math.tan(camera.fov*Math.PI/360);
     const portrait=clamp(camera.aspect/1.12,.67,1);
-    const factor=clamp(focusTan/.7,.45,1.16)*portrait;
+    const factor=clamp(focusTan/.7,.45,1.16)*portrait*(state.loadout==='sidearm'?.9:1);
     // Compact camera-space projection keeps the hands on this side of walls.
-    const depth=.64,mini=Math.max(.30,camera.near*5.8),offset=depth*focusTan;
+    const depth=.64,mini=Math.max(.287,camera.near*5.8),offset=depth*focusTan;
     const charge=state.charging>0?Math.sin(Math.PI*clamp(state.charging/(state.chargeDuration||1.05),0,1)):0;
     tilt+= (charge-tilt)*(1-Math.exp(-dt*19));
     const sway=motion*.009*walkAmt;
     const settle=reduced?0:tilt;
     rig.position.set(
       ((Math.min(1.94,camera.aspect)*.325*ease)*offset+sway*Math.sin(walk))*mini,
-      (-offset*(.51-.05*aim+.055*settle)+sway*Math.cos(walk*2))*mini,
-      -(depth-(reduced?0:pulse*.009))*mini
+      (-offset*(.438-.036*aim+.044*settle)+sway*Math.cos(walk*2))*mini,
+      -(depth-follow*.013)*mini
     );
-    rig.rotation.set(.076-.045*aim-.12*settle,-.005+ease*clamp(.145*camera.aspect,.09,.31),-.048*ease-.31*settle);
+    rig.rotation.set(.025-.058*aim-.12*settle+follow*.019,.036+ease*clamp(.181*camera.aspect,.118,.337),-.079*ease-.23*settle+follow*feel.twist*.47);
     rig.scale.setScalar(mini*factor);
     // Button press, energy wheel and forearm follow-through; the camera remains level.
-    thumbs[1].rotation.x=(reduced?0:pulse*.18);thumbs[0].rotation.z=settle*.16;
+    // Wrist, pads, and palms are bound to the same pose throughout the cycle.
     charger.rotation.z+=dt*(reduced?0:1.4+9*charge+6*pulse);
     light.rotation.y+=reduced?0:dt*1.9;
     light.material.color.setHex(state.charging?gold:state.energy<4?orange:mint);
@@ -946,12 +1046,12 @@ export function createFX(T,scene,camera){
     liquid.scale.y=.035+.965*progress;liquid.position.y=.076+.016*liquid.scale.y;
     meter.material.color.setHex(state.energy<4?orange:state.charging?gold:state.paint??mint);
     glow.visible=pulse>0||charge>.01;
-    const front=state.loadout==='sidearm'?-.259:state.loadout==='precision'?-.345:-.313;
+    const front=shape.tip-.014;
     glow.position.z=front;light.position.z=front+.006;
     glow.scale.setScalar(.66+(reduced?0:.37*pulse));
-    glow.material.opacity=(reduced?.16:.61)*pulse+.19*charge;
-    project.position.z=reduced?0:pulse*.007;
-    arms.position.z=reduced?0:pulse*.003;
+    glow.material.color.setHex(feel.tint);
+    glow.material.opacity=clamp((reduced?.16:.61)*pulse*feel.flash+.19*charge,0,.92);
+
   }
   function update(dt,s,input={},opts={}){
     if(disposed)return;

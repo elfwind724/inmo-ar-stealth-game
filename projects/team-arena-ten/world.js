@@ -231,6 +231,30 @@ function floorArt(q,w,h,l,i,accent,base) {
   // Temporary translucent drop sheets and tape around the work surfaces.
   // They are one baked floor print; there is no prop in the walkable lanes.
   const [sx,sz]=l.spawn;
+  // The inbound mat is part of the floor texture, not a second active
+  // elevator. Numbers sit ahead of the camera, visible on arrival even if
+  // the player never turns around. The blue strip differs from a green exit.
+  q.save();q.translate(sx,sz);
+  const no=String(i+1).padStart(2,'0'),start=i===0;
+  rect(-1.55,-4.47,3.10,6.97,'#152f40');
+  rect(-1.46,-4.39,2.92,6.82,grade(q,-1.46,0,1.46,0,'#324b5a','#385967','#324b5a'));
+  for(let k=0;k<68;k++)rect(-1.44,-4.35+.1*k,2.88,.014,'#e6f4f714');
+  for(const side of [-1,1]){
+    rect(1.48*side-.022,-4.42,.044,6.85,side<0?TEAM_BLUE:TEAM_ORANGE);
+    for(let k=0;k<3;k++)rect(1.22*side-.065,-4.11+k*.17,.13,.084,'#cde0e0');
+  }
+  rect(-1.45,2.23,2.9,.26,'#85939b');
+  for(let k=0;k<3;k++)rect(-1.45,2.25+k*.072,2.9,.03,'#444e56');
+  q.textAlign='center';q.textBaseline='middle';q.fillStyle='#fffdf1';
+  // Lettering is deliberately longer in depth to counter floor foreshortening.
+  q.save();q.translate(0,-3.57);q.scale(.01,.0162);
+  q.font='900 82px sans-serif';q.fillText(no+'F',0,0,208);q.restore();
+  q.save();q.translate(0,-2.66);q.scale(.01,.014);
+  q.font='700 35px '+zh;q.fillText(l.name,0,0,230);q.restore();
+  q.scale(.01,.01);q.fillStyle='#bed2db';q.font='700 21px sans-serif';
+  q.fillText(start?'CHECK-IN':'ARRIVALS',0,-134,210);
+  q.restore();
+
   for(const side of [-1,1]){
     const team=side<0?TEAM_BLUE:TEAM_ORANGE;
     const x=side*(x1-.74);
@@ -387,13 +411,46 @@ function furnishing(q,w,h,style,accent,wood,no,name,call) {
     rect(47,48,193,82,accent);label(name,64,102,34,'#f8f8f5',154);
   }
 }
-function liftArt(q,w,h,last,open,no){
-  const accent=open?'#167153':'#37454b';
-  q.fillStyle=accent;q.fillRect(0,0,w,h);q.textAlign='center';q.fillStyle='#f6f8f6';
-  q.font='600 53px '+zh;
-  q.fillText(open?(last?'终局领奖':'电梯已到'):'电梯等候区',256,73,447);
-  q.font='600 22px sans-serif';q.fillText(no+'F    /    '+(open?(last?'PRIZE DESK':'LIFT READY'):'ELEVATOR'),256,109);
+
+function arrivalWall(q,w,h,no,room,accent) {
+  // A flat architectural wall print aligns with the arrival runner. The
+  // arrival marker is informational; only the opposite lift can advance.
+  q.scale(w/900,h/600);
+  const rect=(x,y,a,b,c)=>{q.fillStyle=c;q.fillRect(x,y,a,b);};
+  const txt=(s,x,y,size,c,max)=>{
+    q.fillStyle=c;q.textAlign='center';q.font='700 '+size+'px '+zh;q.fillText(s,x,y,max);
+  };
+  rect(0,0,900,600,'#e2e0d9');
+  for(let x=0;x<900;x+=51)rect(x,0,1,600,'#b1b7b4');
+  for(const x of [0,762])for(let j=0;j<9;j++){
+    rect(x+j*15,0,14,600,j%2?'#ac8e70':'#b49373');
+    rect(x+j*15,0,3,600,'#786047');
+  }
+  rect(0,578,900,22,'#4c5256');rect(180,132,540,468,'#303d45');
+  rect(192,142,516,458,'#65727a');rect(204,153,492,447,'#1d303c');
+  for(const x of [209,453]){
+    rect(x,157,238,439,grade(q,x,0,x+238,0,'#89979f','#c8d1d3','#a1b0b7','#bbc5c8'));
+    rect(x,157,3,439,'#e4e7e7');
+  }
+  rect(188,32,524,82,'#283f51');rect(188,112,524,5,accent);
+  txt(no+'F',262,93,58,'#fffdf4',113);
+  rect(337,49,2,47,'#81929a');txt(room,522,90,42,'#fffdf4',330);
+  rect(229,338,198,58,'#2d4656');txt('到达区',328,380,35,'#fffdf4',168);
+  rect(472,338,198,58,'#2d4656');txt(no+'F',571,380,38,'#fffdf4',172);
+  rect(194,591,512,7,'#c8d0d0');
 }
+function liftArt(q,w,h,last,open,no){
+  const accent=open?'#11664d':'#37454b';
+  q.fillStyle=accent;q.fillRect(0,0,w,h);
+  q.fillStyle=open?'#6bf2ad':'#a4b1b8';q.fillRect(0,0,w,6);
+  const next=Number(no)+1,dest=String(next).padStart(2,'0')+'F';
+  q.textAlign='center';q.fillStyle='#f6f8f6';
+  q.font='700 54px '+zh;
+  q.fillText(open?(last?'终局领奖':'上楼  ↑  '+dest):'电梯等候区',256,71,450);
+  q.font='600 27px '+zh;
+  q.fillText(open?(last?'颁奖区  /  PRIZE':LEVELS[next-1].name):no+'F    /    ELEVATOR',256,111,432);
+}
+
 
 
 export function buildWorld(T,scene,level,index=LEVELS.indexOf(level)) {
@@ -466,7 +523,9 @@ export function buildWorld(T,scene,level,index=LEVELS.indexOf(level)) {
     q.textAlign='left';q.fillStyle='#263b42';q.font='600 93px '+zh;q.fillText(level.name,300,130,670);
     q.fillStyle=accent;q.font='500 35px sans-serif';q.fillText('CHENGDU   /   '+call,305,204,666);
   }));
-  print(nameSign,0,2.33,z1-.078,6.2,1.55,Math.PI);
+  const arrival=painted(768,512,(q,w,h)=>arrivalWall(q,w,h,no,level.name,accent));
+  const inlet=print(basic('#94a5aa',arrival),level.spawn[0],1.97,z1-.084,5.88,3.92,Math.PI);
+  inlet.name='arrival-wall-'+no;
   print(nameSign,exitX>0?-x1*.48:x1*.48,2.58,z0+.08,4.75,1.1875);
   // Acoustic ceiling: neutral baffles, recessed white rectangular lights,
   // ventilation grilles and alternating strips of pale timber.
@@ -591,17 +650,20 @@ export function buildWorld(T,scene,level,index=LEVELS.indexOf(level)) {
   const openMap=painted(512,128,(q,w,h)=>liftArt(q,w,h,i===9,true,no));
   const signMat=basic('#37454b',lockedMap);
   print(signMat,exitX,3.41,z0+.14,3.49,.87);
+  // Flat, non-blocking callout on the door at eye level. It is only lit
+  // once the round has finished so it cannot be mistaken for an active exit.
+  const signal=print(signMat,exitX,1.68,z0+.132,1.74,.435);
+  signal.name='lift-ready-'+no;
   const mat=basic('#575e61');
   print(mat,exitX,.007,exitZ,3.14,3.04,0,-Math.PI/2);
   const arrow=basic('#ece9db');
-
   for(let j=0;j<2;j++)for(const sign of [-1,1]) {
     const p=print(arrow,exitX+sign*.304,.013,exitZ-.38+j*.68,.77,.15,0,-Math.PI/2);
     p.rotation.z=-sign*.55;
   }
   let active=false,disposed=false;
   const unlock=enabled=>{
-    active=!!enabled;
+    active=!!enabled;signal.visible=active;
     mat.color.set(active?'#157358':'#555d60');
     signMat.map=active?openMap:lockedMap;
     if(!signMat.map)signMat.color.set(active?'#157358':'#37454b');

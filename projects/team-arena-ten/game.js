@@ -34,13 +34,14 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch{sto
 let mode='title',arena=null,world=null,fx=null,renderer=null,floor=0,lastFrame=0,runStart=0;
 let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false,bullUntil=0;
 let contextLost=false,needsFrame=true;
+let arrival=null,arrivalUntil=0,impact=null,impactUntil=0,impactId=0;
 const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70,team:true,loadout:save.loadout};
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
 camera.rotation.order='YXZ';
 scene.add(camera);
 const bubbles=createBubbles(THREE,root,camera);
 const loot=createLoot(THREE,scene,LOADOUTS);
-const ui=createUI(root,{start,resume,next,retry,title,settings,equip});
+const ui=createUI(root,{start,resume,retry,title,settings,equip});
 const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
 boot?.remove();
 
@@ -87,7 +88,7 @@ function resize(){
 window.addEventListener('resize',resize,{passive:true});
 function isTouch(){return root.dataset.input==='touch'||(root.dataset.input!=='mouse'&&opts.mobile);}
 function snapshot(extra={}){
-  const s=arena?.state,level=LEVELS[floor];
+  const s=arena?.state,level=LEVELS[floor],now=performance.now();
   const boss=s?.bots.find(b=>b.type==='boss'&&b.hp>0);
   const angle=s?Math.atan2(level.exit[0]-s.x,s.z-level.exit[1])+s.yaw:0;
   const bearing=Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -99,16 +100,16 @@ function snapshot(extra={}){
   return {
     loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
     pickup:s?.pickup?LOADOUTS.find(k=>k.id===s.pickup.kit)?.name:null,
-    bullseye:performance.now()<bullUntil, score:s?.score??0,
+    bullseye:now<bullUntil, score:s?.score??0, impact:now<impactUntil?impact:null, arrival:now<arrivalUntil?arrival:null,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
     capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
     remaining:s?.remaining??level.bots.length,cleared:s?.cleared??false,aim:s?.aim??false,
     nearExit:Boolean(s?.atExit??(s&&Math.hypot(s.x-level.exit[0],s.z-level.exit[1])<2.2)),
     bossHp:boss?.hp??0,bossMaxHp:boss?.maxHp??0,bossPhase:boss?.phase??0,bearing,threat,targetBearing,targetDistance,
     mobile:isTouch(),time:mode==='victory'?runStart+(s?.time??0):(s?.time??0),elapsed:runStart+(s?.time??0),
-    checkpoint:save.checkpoint,best:save.best,feedback:performance.now()<feedbackUntil?lastFeedback:'',
+    checkpoint:save.checkpoint,best:save.best,feedback:now<feedbackUntil?lastFeedback:'',
     sensitivity:save.sensitivity,reducedMotion:save.reducedMotion,sound:save.sound,
-    totalShots:save.shots+(mode==='lift'?0:(s?.shots??0)),totalHits:save.hits+(mode==='lift'?0:(s?.hits??0)),
+    totalShots:save.shots+(s?.shots??0),totalHits:save.hits+(s?.hits??0),
     onTarget:Boolean(s?.onTarget),combo:s?.combo??0,storageOK,...extra
   };
 }
@@ -118,20 +119,27 @@ function setMode(nextMode,error){
   if(nextMode!=='playing'){input.reset();input.unlock();}
   ui.show(nextMode,snapshot(error?{error,feedback:error}:undefined));
 }
-function entry(f){
+function entry(f,seamless=false){
   if(contextLost){setMode('error','图形连接中断，请刷新此页面。');return;}
   opts.fov=70;opts.loadout=save.loadout;opts.dropSeed=save.dropSeed;floor=f;arena=createArena(LEVELS[floor],floor,opts);
   if(world)world();
   world=buildWorld(THREE,scene,LEVELS[floor],floor);
   worldCleared=false;
-  bubbles.reset();loot.reset();bullUntil=0;
+  bubbles.reset();loot.reset();bullUntil=0;impact=null;impactUntil=0;
+  if(seamless){
+    input.floorBoundary?.();
+    arrival={floor:floor+1,name:LEVELS[floor].name,brief:LEVELS[floor].brief};
+    arrivalUntil=performance.now()+2400;
+  }else{arrival=null;arrivalUntil=0;}
   fx.reset(arena.state);
   lastFeedback=runStart===0?'彩弹团建 · 命中队服留色，记满得分':'';feedbackUntil=performance.now()+3300;currentPulse=0;delete root.dataset.impact;
   camera.fov=70; camera.updateProjectionMatrix();
   cameraPose(arena.state,0);
-  setMode('playing');
-  fx.unlock();
-  if(!isTouch())input.lock();
+  if(!seamless){
+    setMode('playing');
+    fx.unlock();
+    if(!isTouch())input.lock();
+  }
 }
 function start(resumeSaved=false){
   if(!boot3D())return;
@@ -147,11 +155,7 @@ function resume(){
   setMode('playing');fx?.unlock();
   if(!isTouch())input.lock();
 }
-function title(){setMode('title');}
-function next(){
-  if(mode!=='lift'||floor>=9||!arena?.state.cleared)return;
-  runStart=save.elapsed;entry(floor+1);
-}
+function title(){arrival=null;arrivalUntil=0;setMode('title');}
 function transition(){
   if(mode!=='playing'||won)return;
   const s=arena.state,elapsed=runStart+s.time;
@@ -162,7 +166,9 @@ function transition(){
   }else{
     // Change checkpoint only when the player uses the unlocked elevator.
     save.checkpoint=floor+2;save.elapsed=elapsed;save.hits+=s.hits??0;save.shots+=s.shots??0;persist();
-    setMode('lift');
+    runStart=elapsed;
+    // Remain in playing: no dialog, no pointer-lock reset, no second activation.
+    entry(floor+1,true);
   }
 }
 function cameraPose(s,dt){
@@ -176,9 +182,21 @@ function cameraPose(s,dt){
   opts.fov=camera.fov;
 }
 function feedback(s){
+  const now=performance.now();
+  const badge=s.events.find(e=>e.type==='hit'&&e.bullseye);
+  const kind=badge?'bullseye':s.events.some(e=>e.type==='down')?'out':
+    s.events.some(e=>e.type==='hit')?'hit':s.events.some(e=>e.type==='hurt')?'hurt':
+    s.events.some(e=>e.type==='pulse')?'miss':null;
+  if(kind){
+    const rank={miss:0,hurt:1,hit:2,out:3,bullseye:4};
+    if(now>=impactUntil||!impact||rank[kind]>=rank[impact.kind]){
+      impact={kind,id:++impactId,bonus:badge?.bonus??0};
+      impactUntil=now+({miss:78,hurt:175,hit:155,out:360,bullseye:630}[kind]);
+    }
+  }
   for(const e of s.events){
     const p=e.type;
-    if(e.bullseye){bullUntil=performance.now()+760;}
+    if(e.bullseye){bullUntil=now+760;}
     if(p==='pickup'&&LOADOUTS.some(k=>k.id===e.kit)){opts.loadout=save.loadout=e.kit;persist();}
     const msg=p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':'';
     if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:p==='pickup'?1700:680);}
