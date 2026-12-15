@@ -10,7 +10,7 @@ const route=[0,1,2,3,3,2,1,0].map((j,i)=>{
 export const STOPS=route.filter(s=>!s.terminal);
 const next=s=>route[(s.i+1)%8],hops=s=>s.dir>0?3-s.j:s.j;
 const fare=n=>5+2*(n-1);
-const turnLead=7;
+const turnLead=4.5;
 let cycle=0;
 for(const s of route){
  s.at=cycle;
@@ -39,6 +39,20 @@ export function busPose(t){
 }
 // Exact live poses are exposed on city.traffic; use this helper for independent route simulations.
 export const trafficAt=t=>[busPose(t),busPose(t+cycle*.5)];
+// Measured from the bus's instanced bumper and hubcap meshes: 4.370 × 1.271
+// half extents. With Three's Y rotation, +X is forward, +Z is the door side.
+const halfLength=4.38,halfWidth=1.28,busReach=Math.hypot(halfLength,halfWidth);
+// The usual .36/.58 pavement pads measure the feet, not a running arm swing
+// or a bicycle's front wheel. Keep small camera probes at their literal size.
+const trafficPad=r=>r===.36?.57:r===.58?1.08:Math.max(0,r);
+function busContains(p,x,z,r){
+ const dx=x-p.x,dz=z-p.z;
+ if(dx*dx+dz*dz>(busReach+r)**2)return false;
+ const c=Math.cos(p.angle),s=Math.sin(p.angle);
+ const u=Math.max(0,Math.abs(dx*c-dz*s)-halfLength);
+ const v=Math.max(0,Math.abs(dx*s+dz*c)-halfWidth);
+ return u*u+v*v<=r*r;
+}
 const patterns=[
  [[0,3],[1,2],[2,2],[4,0],[0,2],[1,3],[2,1],[3,0]],
  [[0,2],[1,3],[1,1],[4,0],[0,3],[2,2],[1,2],[4,0]]
@@ -328,6 +342,109 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
  let t=0,trip=null,waiting=null,external=false,voice=true,stamp='',prevSpeech=null;
  const cabin=makeCabinLook(ui,()=>!!trip&&!external);
  const poses=trafficAt(0);
+ let prepared=false,oldTrip=null;
+ function blocks(x,z,r=.36){
+   const radius=trafficPad(r);
+   return busContains(poses[0],x,z,radius)||busContains(poses[1],x,z,radius);
+ }
+ function solid(x,z,r){
+   return x< -95+r||x>71-r||Math.abs(z)>86-r||
+     !!world.solids?.some(o=>Math.abs(x-o.x)<o.w*.5+r&&Math.abs(z-o.z)<o.d*.5+r);
+ }
+ // Keep the whole recovery segment clear of narrow poles and stall corners,
+ // not just its endpoint. Test against the same expanded boxes as street moves.
+ function crossesFixture(x0,z0,x,z,r){
+   const vx=x-x0,vz=z-z0;
+   for(const o of world.solids||[]){
+     const dx=o.x-x0,dz=o.z-z0,hx=o.w*.5+r,hz=o.d*.5+r;
+     if(Math.abs(dx-vx*.5)>=hx+Math.abs(vx)*.5||Math.abs(dz-vz*.5)>=hz+Math.abs(vz)*.5)continue;
+     if(Math.abs(dx)<hx&&Math.abs(dz)<hz)continue; // already embedded in an old save
+     if(Math.abs(dx*vz-dz*vx)<=hx*Math.abs(vz)+hz*Math.abs(vx))return true;
+   }
+   return false;
+ }
+ // Resolve in the vehicle's frame before the actor and the camera are posed.
+ // If the nose catches a stationary pedestrian, slide towards the near side
+ // (the curb when centred), not down the entire street in front of the bus.
+ function clearHull(S,p,moving,x0,z0){
+   const streetPad=S.ride?.58:.36,r=trafficPad(streetPad);
+   if(!busContains(p,S.x,S.z,r))return;
+   const c=Math.cos(p.angle),s=Math.sin(p.angle),dx=S.x-p.x,dz=S.z-p.z;
+   const u=dx*c-dz*s,v=dx*s+dz*c,side=v<-.001?-1:1;
+   const edge=halfWidth+r+.025,nose=halfLength+r+.025;
+   function place(a,b){
+     const x=p.x+a*c+b*s,z=p.z-a*s+b*c;
+     if(blocks(x,z,streetPad)||solid(x,z,streetPad)||crossesFixture(x0,z0,x,z,streetPad))return false;
+     S.x=x;S.z=z;return true;
+   }
+   if(moving&&u>halfLength-.16&&Math.abs(v)<halfWidth+r*.85){
+     // Follow the rounded corner without a single-frame, full-lane jump.
+     // Do not slide into a pole or a stack of bottles. When the curb is
+     // occupied, stay ahead of the bumper and step towards the clear side.
+     const step=Math.max(.055,Math.min(.29,(nose-u)*1.65));
+     const outward=Math.abs(s)>.02&&Math.abs(v)<halfWidth?1:side,check=u+.65,room=outward*edge;
+     const dir=solid(p.x+check*c+room*s,p.z-check*s+room*c,streetPad)?-outward:outward;
+     for(const sign of [dir,-dir]){
+       const lateral=Math.max(-edge,Math.min(edge,v+step*sign));
+       const over=Math.max(0,Math.abs(lateral)-halfWidth);
+       const front=halfLength+Math.sqrt(Math.max(0,r*r-over*over))+.015;
+       if(place(Math.max(u,front),lateral))return;
+     }
+     if(place(nose,v))return;
+   }
+   const end=u>=0?nose:-nose;
+   if((!moving||u<0)&&nose-Math.abs(u)<edge-Math.abs(v)&&place(end,v))return;
+   if(place(u,side*edge))return;
+   // A post or shop counter can pinch the player against the turning tail.
+   // Try the nearest rounded corner first, then slide along that same side.
+   if(Math.abs(u)>halfLength-.65){
+     const tip=Math.sign(u);
+     for(let j=0;j<=24;j++){
+       const a=j*Math.PI/48;
+       if(place(tip*(halfLength+Math.sin(a)*(r+.012)),side*(halfWidth+Math.cos(a)*(r+.012))))return;
+     }
+   }
+   for(let i=1;i<=30;i++){
+     if(place(u+i*.09,side*edge)||place(u-i*.09,side*edge))return;
+   }
+   if(place(end,v))return;
+   for(let i=1;i<=14;i++){
+     if(place(end,v-side*i*.1)||place(end,v+side*i*.1))return;
+   }
+   if(place(u,-side*edge))return;
+   for(let i=1;i<=12;i++){
+     if(place(u+i*.2,-side*edge)||place(u-i*.2,-side*edge)||place(end,v+i*.2)||place(end,v-i*.2))return;
+   }
+ }
+ function advance(dt,S,collide=true){
+   prepared=true;
+   if(waiting&&(S.ride||Math.hypot(S.x-waiting.x,S.z-waiting.z)>3.7))waiting=null;
+   oldTrip=trip?poses[trip.idx]:null;
+   let delta=S.started===false?0:Math.min(.2,Math.max(0,dt))*(waiting?5:1);
+   // The conductor waits for a ticket decision; no charge just for boarding.
+   if(trip&&!trip.paidTo)delta=Math.min(delta,Math.max(0,hold-1.35-oldTrip.age));
+   const target=wrap(t+delta),a=busPose(target),b=busPose(target+cycle*.5);
+   const onStreet=collide&&!trip&&S.started!==false&&Math.abs(S.z)<9;
+   if(onStreet){
+     // Correct old saves and mounting a bicycle right next to a parked bus.
+     const x0=S.x,z0=S.z;
+     clearHull(S,poses[0],false,x0,z0);clearHull(S,poses[1],false,x0,z0);
+     // Sweep both the translation and the turning bumper. Sampling the route
+     // itself preserves terminal arcs, five-fold waiting and the cycle seam.
+     function travel(p,q){
+       if((S.x-p.x)**2+(S.z-p.z)**2>(busReach+1.1+8*delta)**2)return 0;
+       const da=q.angle-p.angle,arc=Math.abs(Math.atan2(Math.sin(da),Math.cos(da)));
+       return Math.hypot(q.x-p.x,q.z-p.z)+(busReach+rad)*arc;
+     }
+     const steps=Math.max(1,Math.ceil(Math.max(travel(poses[0],a),travel(poses[1],b))/.14));
+     for(let k=1;k<=steps;k++){
+       poses[0]=k===steps?a:busPose(t+delta*k/steps);
+       poses[1]=k===steps?b:busPose(t+delta*k/steps+cycle*.5);
+       clearHull(S,poses[0],!poses[0].door,x0,z0);clearHull(S,poses[1],!poses[1].door,x0,z0);
+     }
+   }else{poses[0]=a;poses[1]=b;}
+   t=target;
+ }
  let audioCtx=null;
  function chime(arrival=true){
    if(!trip||!voice||trip.S.muted)return;
@@ -379,7 +496,13 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
    if(!trip)return;
    const {idx,S}=trip,p=poses[idx],s=p.s;
    if(!p.door)return;
-   const x=s.x-.5*s.dir,z=s.z;
+   let x=s.x-.5*s.dir,z=s.z;
+   if(solid(x,z,.36)||blocks(x,z,.36)){
+     for(const offset of [0,.55,1.1,-1,1.6]){
+       const candidate=s.x+offset*s.dir;
+       if(!solid(candidate,z,.36)&&!blocks(candidate,z,.36)){x=candidate;break;}
+     }
+   }
    Object.assign(S,{x,z,yaw:s.dir>0?Math.PI:0,near:null});
    cabin.cancel();trip=null;stamp='';waiting=null;ui.pane.hidden=true;
    document.body.classList.remove('city88-riding');onExit();notify(s.name+' · '+reason);
@@ -440,20 +563,12 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
   }
  }
  function update(time,dt,S,w={},camera){
+   // Standalone simulations may still use update() without the pre-move phase.
+   if(!prepared)advance(dt,S);
+   prepared=false;
    flock(time,dt,S,w);
    for(const person of people)person.root.visible=false;
-   if(waiting&&(S.ride||Math.hypot(S.x-waiting.x,S.z-waiting.z)>3.7))waiting=null;
-   const oldTrip=trip&&poses[trip.idx];
-   // At boarding the conductor waits for a ticket decision. No fare is taken just for boarding.
-   if(S.started!==false){
-    let delta=Math.min(.2,Math.max(0,dt))*(waiting?5:1);
-    if(trip&&!trip.paidTo)delta=Math.min(delta,Math.max(0,hold-1.35-oldTrip.age));
-    t=wrap(t+delta);
-   }
-   for(let i=0;i<2;i++){
-    const p=poses[i]=busPose(t+i*cycle*.5);
-    crowd(p,i,S,w);
-   }
+   for(let i=0;i<2;i++)crowd(poses[i],i,S,w);
    if(waiting&&stopped(waiting)>=0){waiting=null;notify('车到了。点「公交」上车。');}
    if(!trip)return;
    const p=poses[trip.idx],s=p.s;
@@ -475,7 +590,7 @@ export function makeCity88(T,scene,{world={},buildHuman,attachWinterCoat,onBoard
    }
    updateUI();
  }
- return {update,ride,hint,wait,get onboard(){return !!trip},get traffic(){return poses}};
+ return {advance,blocks,update,ride,hint,wait,get onboard(){return !!trip},get traffic(){return poses}};
 }
 
 // Two small feeding grounds: courtyard crumbs and wharf grain sacks.

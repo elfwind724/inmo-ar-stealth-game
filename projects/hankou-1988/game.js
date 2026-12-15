@@ -15,6 +15,9 @@ import {createAlley7,alleySpot} from './alley7.js';
 import {createRepair7,REPAIR_SPOT} from './repair7.js';
 import {createLife7,createJianziCorner,lifeSpot} from './life7.js';
 import {installUI8} from './ui8.js';
+import {updateStoryArt9} from './storyart9.js';
+import {createStreetDialog9} from './streetdialog9.js';
+import {installGroundCollision9,installStreetSigns9,unstickGround9} from './groundcollision9.js';
 import {createStreetGuide8,makeActivitySigns8} from './streetguide8.js';
 import {createTape8,tapeSpot8} from './tape8.js';
 import {createSnowfight8,snowSpot8} from './snowfight8.js';
@@ -124,6 +127,7 @@ const streetMode8=()=>S.started&&!winterTour&&!demoBus&&!demoSnow;
 const actualSave8=()=>streetMode8()&&!race8?.active&&!snow8?.active;
 // An old save can predate the station. Move only a player whose saved feet are now inside its walls.
 if(S.x>67.04&&Math.abs(S.z+17)<6.5)S.x=66.45;
+installGroundCollision9(solids,S);
 const weather=makeWeather(T,scene,{renderer:render,key:sun,hemi,bounce:riverBounce,orb,skyColor,mobile:window.matchMedia?.('(pointer: coarse)').matches||innerWidth<800});
 const tracks=makeSnowTracks(T,scene);
 const actor=new T.Group();scene.add(actor);
@@ -140,6 +144,7 @@ const jewel=new T.Mesh(new T.OctahedronGeometry(.35),flat(0xffd28a));marker.add(
 const details=addStreetDetails(T,scene);
 const marbleCorner=createMarbleCorner(T,scene,buildHuman,attachWinterCoat);
 const neighborhood=makeStreetPeople(T,scene,{buildHuman,attachWinterCoat,solids,spots,extras});
+const streetDialog9=createStreetDialog9({T,camera,actors:neighborhood.actors,solids});
 const city=makeCity88(T,scene,{world:W,buildHuman,attachWinterCoat,
  onBoard(){clear();stopSpeech();$('hud').hidden=true;},
  onExit(){heading=S.yaw;first=true;clear();$('hud').hidden=false;save();},notify:toast88});
@@ -223,6 +228,7 @@ function showStory88(){
  const char=cut<0?'小满':raw.slice(0,cut),line=cut<0?raw:raw.slice(cut+1);
  $('story88Speaker').textContent=char;$('story88Text').textContent=line;
  $('story88Num').textContent=(index+1)+' / '+lines.length;
+ updateStoryArt9({speaker:char,line,title:$('story88Title').textContent,lines,index});
  $('story88Next').textContent=index===lines.length-1?'继续':'下一句';
  S.dialogue={id:'chapter88-caption',char,line};
  if(!S.muted&&voice)speak(S.dialogue);
@@ -364,11 +370,11 @@ function announce(o){
  S.dialogue=o;captionClock=7.6;
  $('caption').textContent=o.char+'：'+o.line;
  $('caption').hidden=false; $('replay').hidden=false;
- speak(o);
+ streetDialog9.say(o);speak(o);
 }
 function save(){if(!actualSave8()||city.onboard||ferry.active)return;try{localStorage.setItem(KEY,JSON.stringify({x:S.x,z:S.z,yaw:S.yaw,step:S.step,seen:[...S.seen],muted:S.muted,musicOff:S.musicOff,weatherMode:S.weatherMode}));}catch{}}
-function isBlocked(x,z,r){
- return x < -95+r||x>71-r||z<-86+r||z>86-r||solids.some(o=>Math.abs(x-o.x)<o.w*.5+r&&Math.abs(z-o.z)<o.d*.5+r);
+function isBlocked(x,z,r,forCamera=false){
+ return x < -95+r||x>71-r||z<-86+r||z>86-r||solids.some(o=>(!forCamera||!o.ground9||o.height>=1.25)&&Math.abs(x-o.x)<o.w*.5+r&&Math.abs(z-o.z)<o.d*.5+r);
 }
 function interact(){
  if(!S.started||menuOpen()||race8?.active)return;
@@ -390,13 +396,25 @@ function interact(){
  if(o===spots[S.step]){playChapter88($('interact'));return;}
  if(extras.includes(o)){if(!winterTour&&!demoBus){rpg.event('voice',o.id);rpg.event('talk',o.id);}S.seen.add(o.id);announce(o);save();}
 }
-function ride(){if(!S.started||demoBus||menuOpen()||race8?.active)return;safeAudio();if(S.ride&&buddy8?.active)buddy8.stop();S.ride=!S.ride;if(S.ride){parked.visible=false;bell();}else{parked.visible=true;parked.position.set(S.x-.8,.02,S.z+.7);parked.rotation.y=actor.rotation.y;}}
+function ride(){if(!S.started||demoBus||menuOpen()||race8?.active)return;safeAudio();if(S.ride&&buddy8?.active)buddy8.stop();S.ride=!S.ride;if(S.ride){unstickGround9(solids,S,.58);parked.visible=false;bell();}else{parked.visible=true;parked.position.set(S.x-.8,.02,S.z+.7);parked.rotation.y=actor.rotation.y;}}
 function move(x,z){
- const blocked=(a,b,p)=>isBlocked(a,b,p)||snow8?.blocks(a,b,p);
+ const blocked=(a,b,p)=>isBlocked(a,b,p)||(!city.onboard&&city.blocks?.(a,b,p))||snow8?.blocks(a,b,p);
  const pad=S.ride?.58:.36; let n=Math.max(1,Math.ceil(Math.hypot(x,z)/.21));
  for(let j=0;j<n;j++){const a=S.x+x/n,b=S.z+z/n;if(!blocked(a,S.z,pad))S.x=a;if(!blocked(S.x,b,pad))S.z=b;}
 }
 const pos=new T.Vector3(), aim=new T.Vector3(), wanted=new T.Vector3();
+function limitChase9(target){
+ const dx=target.x-S.x,dz=target.z-S.z,d=Math.hypot(dx,dz);
+ if(d<.025)return;
+ const n=Math.ceil(d/.13);
+ for(let j=1;j<=n;j++){
+   const p=j/n,x=S.x+dx*p,z=S.z+dz*p;
+   if(isBlocked(x,z,.12,true)||(!city.onboard&&!ferry.active&&city.blocks?.(x,z,.12))){
+     const last=Math.max(0,(j-1)/n-.05/d);
+     target.x=S.x+dx*last;target.z=S.z+dz*last;return;
+   }
+ }
+}
 function resize(){titleFrame88=false;let w=innerWidth,h=innerHeight;render.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);
 const getVector=()=>[
@@ -475,9 +493,9 @@ function routeActivity8(id){
  guideTarget8=a;toast88('已标记：'+a.label+'。看小地图上的绿线。');
 }
 function initActivities8(){
- guide8=createStreetGuide8(isBlocked,{solids});
  jianziCorner8=createJianziCorner(T,scene,buildHuman,attachWinterCoat);
- makeActivitySigns8(T,scene,activity8,isBlocked);
+ installStreetSigns9(solids,makeActivitySigns8(T,scene,activity8,isBlocked),S);
+ guide8=createStreetGuide8(isBlocked,{solids});
  const lifeSpots=Object.fromEntries(activity8.map(a=>[a.key,{...a.spot,name:a.label,place:a.place}]));
  life8=createLife7({onOpen:open8,onClose:close8,onNavigate:routeActivity8,isDemo:()=>!streetMode8(),spots:lifeSpots,tone,muted:()=>S.muted,weather:()=>S.weatherMode,
   onComplete:p=>report8('jianzi',p)});
@@ -485,7 +503,7 @@ function initActivities8(){
   onTeleport(){heading=S.yaw;first=true;parked.visible=!S.ride;},
   onComplete(id,o){if(streetMode8())life8.record('race',{...o,score:o.time,won:o.rank===1});}});
  buddy8=createRide7({T,scene,S,rpg,solids,toast:toast88,clear,tone,firstPerson:()=>cameraMode.active,
-  mount(){if(!S.ride){S.ride=true;parked.visible=false;bell();}},
+  mount(){if(!S.ride){S.ride=true;unstickGround9(solids,S,.58);parked.visible=false;bell();}},
   canStart:()=>streetMode8()&&!race8.active&&!city.onboard&&!ferry.active,
   onComplete(o){if(streetMode8())life8.record('ride',{...o,score:o.distance,won:true});}});
  alley8=createAlley7({T,scene,onOpen:open8,onClose:close8,sound:(...a)=>tone(...a),complete:p=>report8('cards',p,'alley')});
@@ -511,6 +529,7 @@ function tick(ms){
    }
  }
  const play=S.started&&(!menuOpen()||snow8?.active);
+ city.advance?.(dt,S,play&&!ferry.active);
  if(play){saveClock+=dt;if(saveClock>8){saveClock=0;save();}}
  S.t+=dt;
  if(play)S.outside+=dt;
@@ -549,9 +568,10 @@ function tick(ms){
  if(!snow8?.active&&!cameraMode.update(S)){
  const behind=S.ride?8.3:6.1;
  aim.set(S.x+Math.sin(S.yaw)*2,1.45,S.z-Math.cos(S.yaw)*2);
- let reach=1;for(let i=.18;i<=1.02;i+=.09){if(isBlocked(S.x-Math.sin(S.yaw)*behind*i,S.z+Math.cos(S.yaw)*behind*i,.11)){reach=Math.max(.25,i-.1);break}}
- wanted.set(S.x-Math.sin(S.yaw)*behind*reach,camPitch+(S.ride?.33:0),S.z+Math.cos(S.yaw)*behind*reach);
+ wanted.set(S.x-Math.sin(S.yaw)*behind,camPitch+(S.ride?.33:0),S.z+Math.cos(S.yaw)*behind);
+ limitChase9(wanted);
  if(first){first=false;pos.copy(wanted);}else pos.lerp(wanted,1-Math.exp(-dt*13));
+ limitChase9(pos);
  camera.position.copy(pos);camera.lookAt(aim);
  }
  const target=race8?.active||snow8?.active?null:(buddy8?.target||guideTarget8?.spot||spots[S.step]);marker.visible=!!target&&!city.onboard&&!ferry.active;sideBadge.visible=!winterTour&&!city.onboard&&!ferry.active&&!snow8?.active;
@@ -571,6 +591,7 @@ function tick(ms){
  jianziCorner8?.update?.(S.t,w.snow,S);
  snow8?.update(dt);sky.position.copy(camera.position);
  if(S.started){if(play&&!winterTour&&!demoBus&&(ledgerClock88+=dt)>.65){ledgerClock88=0;journal.refresh();}mapClock+=dt;if(mapClock>.12){mapClock=0;hud();drawMap();bgmVolume();atmoVolume();weatherLabel(w);}}
+ streetDialog9.update(S.t,dt,S,w,streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active);
  render.render(scene,camera);if(!S.started)titleFrame88=true;
 }
 function clear(){controls.keys.clear();controls.joyID=null;controls.lookID=null;controls.joyX=0;controls.joyY=0;$('knob').style.transform='';}
@@ -629,6 +650,12 @@ function startMain8(browse=false){
 }
 $('start').onclick=()=>startMain8();
 $('activityStart8').onclick=()=>startMain8(true);
+$('replayOpening9').onclick=()=>{
+ const title=$('title'),trigger=$('replayOpening9'),last=S.dialogue;
+ safeAudio();voices();title.hidden=true;
+ storyScreen.addEventListener('close',()=>{S.dialogue=last;title.hidden=false;trigger.focus();},{once:true});
+ story88({title:CHAPTER[0].title,lines:chapterLines(0),main:true,trigger});
+};
 $('activityBook8').onclick=()=>{if(streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active)life8.openBook($('activityBook8'));};
 $('guideStatus8').onclick=()=>{guideTarget8=null;hud();drawMap();};
 function setTourView(water){
@@ -705,7 +732,7 @@ canv.tabIndex=-1;
 canv.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();$('caption').hidden=false;$('caption').textContent='图形暂时中断，恢复后可以继续。';});
 initActivities8();
 installUI8();
-$('activityStart8').disabled=false;$('snowTour8').disabled=false;
+$('activityStart8').disabled=false;$('snowTour8').disabled=false;$('replayOpening9').disabled=false;
 $('startLabel').textContent=S.step?'继续故事':'第一章 · 上街';
 $('start').disabled=false;$('winterTour').disabled=false;$('courtyardTour').disabled=false;$('busTour88').disabled=false;
 $('start').setAttribute('aria-busy','false');

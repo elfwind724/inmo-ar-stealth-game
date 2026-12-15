@@ -118,8 +118,10 @@ export function makeStreetPeople(T,scene,{buildHuman,attachWinterCoat,solids=[],
   {items:[[0,'蒲扇']],path:[[-69.10,23.62],[-68.94,24.89]],pace:.69,delay:5});
  add('market','soda',2,0x357487,0x50473e,.94,[-39.34,5.12],2.30,{items:[[0,'汽水']]});
  add('delivery','mechanic',3,0x596d57,0x424849,.974,[-2.4,-38.89],-2.69,{items:[[0,'扳手']]});
- add('dock','dockhand',4,0xa5793f,0x34495d,1.022,[65.11,.59],1.15,
-  {path:[[65.11,.59],[65.35,-.71]],pace:.85,delay:2.1});
+ // Keep the dockhand on the landing, clear of both the terminal's full
+ // turning sweep and the queue, still <2 m from the original story mark.
+ add('dock','dockhand',4,0xa5793f,0x34495d,1.022,[65.61,.64],1.15,
+  {path:[[65.61,.64],[65.75,-.58]],pace:.85,delay:2.1});
  add('vendor1','soup',5,0x49776c,0x5e5545,.941,[-49.07,9.04],2.82,{items:[[1,'长筷']]});
  add('vendor2','ice',6,0x9b8260,0x494f4b,.969,[-5.61,44.26],-2.04,{items:[[0,'冰棒']]});
  add('vendor3','caller',7,0x82564f,0x35454a,.929,[40.71,43.49],1.66,
@@ -127,16 +129,20 @@ export function makeStreetPeople(T,scene,{buildHuman,attachWinterCoat,solids=[],
  // A street-corner meal, a shaded conversation, and errands in different directions.
  add('摇蒲扇的爹爹','fan',7,0xddd4ad,0x645342,.916,[-67,25.91],.21,{seat:.535,items:[[1,'蒲扇']]});
  add('买菜回家','walk',2,0x965868,0x3a5059,.93,[-65.7,18.9],-1.42,
-  {path:[[-65.7,18.9],[-61.1,17.56],[-59.89,13.6],[-59.89,9.92],[-59.89,6.02],[-54.4,4.21]],shelter:3,pace:1.08,items:[[0,'菜篮']]});
+  {path:[[-65.7,18.9],[-61.1,17.56],[-59.89,13.6],[-59.89,9.92],[-59.89,6.02],[-54.4,4.62]],shelter:3,pace:1.08,items:[[0,'菜篮']]});
  add('吃汤粉','eat',6,0xc6873c,0x324450,.959,[-51.32,8.05],-2.26,{seat:.535,items:[[0,'搪瓷碗'],[1,'长筷']]});
- add('赶去看电影','walk',0,0x7899a4,0x5c473f,.979,[-52.5,3.57],-1.57,
-  {bag:true,path:[[-52.5,3.57],[-29.9,3.57],[-27.5,5.9]],shelter:2,pace:1.37});
+ // Walk the curb-side strip outside the bus body (2.65 + 1.28 m).
+ // Fix entire polylines, not just the first waypoint: weather reversals
+ // and accelerated boarding clocks must remain safe at any traffic phase.
+ add('赶去看电影','walk',0,0x7899a4,0x5c473f,.979,[-52.5,4.52],-1.57,
+  {bag:true,path:[[-52.5,4.52],[-29.9,4.52],[-27.5,5.9]],shelter:2,pace:1.37});
  add('送货的师傅','walk',4,0x646f77,0x404b41,1.039,[-8.66,-38.48],PI,
-  {path:[[-8.66,-38.48],[-8.66,-7.23],[-12,-4.79],[-19,-4.79],[-18,-5.95]],shelter:4,pace:1.25,items:[[0,'旅行箱']]});
+  {path:[[-8.66,-38.48],[-8.66,-4.79],[-12,-4.79],[-19,-4.79],[-18,-5.95]],shelter:4,pace:1.25,items:[[0,'旅行箱']]});
  add('街坊甲','talk',1,0xa34b39,0x5d4c45,.942,[-8.78,41.81],-1.86,{items:[[0,'菜篮']]});
  add('街坊乙','reply',6,0x496985,0x54493e,1.01,[-7.65,42.07],1.34);
  add('赶船的旅客','walk',5,0x628361,0x5c4d42,.92,[10.2,5.91],-1.1,
-  {bag:true,path:[[10.2,5.91],[12.8,3.53],[37,3.53],[57,3.53],[65.78,2.94],[66.31,8.2]],shelter:0,pace:1.53});
+  // Pass the last stop pole, then bend behind the turning bumper.
+  {bag:true,path:[[10.2,5.91],[12.8,4.55],[37,4.55],[53.6,4.55],[56.1,6.64],[65.78,6.64],[66.31,8.2]],shelter:0,pace:1.53});
  add('候船·头排','ticket',0,0xb05d3a,0x404e5a,1.0,[68.84,-1.86],-1.56,{items:[[0,'船票']]});
  add('候船·中间','wait',1,0x426b73,0x3d4852,.917,[67.83,-1.93],-1.58,{bag:true});
  add('候船·后排','luggage',3,0xcbba95,0x455052,.964,[66.84,-1.85],-1.42,{items:[[0,'旅行箱']]});

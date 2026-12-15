@@ -1,0 +1,53 @@
+/* Hankou street dialogue: ivory pulp, ink outline and a printed portrait seal.
+   One small balloon at a time, in the scene rather than another HUD tray. */
+.balloon9{
+  --b9-ink:#162f2e;--b9-stock:#fff2cf;--b9-accent:#983827;--b9-r:36px;
+  position:fixed;top:0;left:0;width:max-content;max-width:min(222px,57vw);
+  pointer-events:none;user-select:none;z-index:2;isolation:isolate;
+  color:var(--b9-ink);font:700 15px/1.35 var(--u8-ui,"PingFang SC","Microsoft YaHei",sans-serif);
+  text-shadow:none;filter:drop-shadow(0 2px 1px #11232255)
+}
+.balloon9[hidden],.balloon9 [hidden]{display:none!important}
+.balloon9[data-mood=smile],.balloon9[data-mood=laugh]{--b9-accent:#186052}
+.balloon9[data-mood=concern],.balloon9[data-mood=flinch]{--b9-accent:#345670}
+.b9-paper{
+  position:relative;display:flex;gap:7px;align-items:center;
+  padding:6px 12px 7px 8px;
+  background:
+    radial-gradient(circle,#9c542a24 .6px,transparent .8px) 1px 2px / 3px 3px,
+    linear-gradient(114deg,#ebca87 0,#fff2cf 26%,#fff9e4 80%,#f6dfab);
+  border:2px solid var(--b9-ink);border-radius:22px 14px 19px 16px / 20px 18px 21px 17px;
+  box-shadow:inset 0 0 0 1px #fffeed,2px 2px 0 var(--b9-ink);
+  transform-origin:var(--b9-tail,50%) bottom;animation:b9-lift .16s ease-out both
+}
+.b9-paper::before,.b9-paper::after{
+  content:"";position:absolute;bottom:-13px;left:calc(var(--b9-tail,50%) - 11px);
+  width:17px;height:14px;background:var(--b9-ink);clip-path:polygon(0 0,100% 0,69% 100%)
+}
+.b9-paper::after{width:12px;height:11px;bottom:-9px;left:calc(var(--b9-tail,50%) - 9px);background:#fff3d6}
+.b9-badge{position:relative;display:block;flex:none;width:var(--b9-r);height:var(--b9-r);
+  color:#fff4cb;background:var(--b9-accent);border-radius:50%;overflow:hidden;
+  transform:rotate(-4deg);border:1.5px solid var(--b9-ink);box-shadow:0 0 0 1px #fff4d4}
+.b9-badge svg,.b9-badge img{position:absolute;inset:0;width:100%;height:100%}
+.b9-badge svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.b9-badge .b9-art{object-fit:cover;object-position:50% 0;transform:scale(1.28);transform-origin:50% top;background:#f1d59c}
+.b9-name{display:block;color:var(--b9-accent);font:900 12px/1.15 var(--song,serif);letter-spacing:.04em;margin:0 0 2px}
+.b9-words{line-break:strict;text-wrap:pretty}
+body:has(dialog[open])>.balloon9,body:has(.guide[data-mode8=map],.guide[data-mode8=tray])>.balloon9{display:none}
+.balloon9[data-kind=snow]{--b9-r:32px;font-size:14px;max-width:min(166px,53vw);z-index:0}
+.balloon9[data-kind=snow] .b9-name{display:none}
+.balloon9[data-kind=snow] .b9-paper{padding:4px 10px 4px 5px;gap:5px}
+@keyframes b9-lift{from{transform:scale(.9);opacity:.18}to{transform:scale(1);opacity:1}}
+@media(max-width:620px),(max-height:480px){
+  .balloon9{--b9-r:32px;font-size:14px;max-width:min(190px,58vw)}
+  .b9-paper{gap:5px;padding:5px 10px 5px 6px}
+  .b9-name{font-size:11px}
+}
+@media(max-height:480px){
+  .balloon9,.balloon9[data-kind=snow]{--b9-r:26px;font-size:13px;max-width:160px}
+  .balloon9[data-kind=snow]{max-width:137px}
+  .b9-name{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .b9-paper{animation:none}
+}

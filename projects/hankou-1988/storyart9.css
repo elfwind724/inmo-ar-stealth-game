@@ -1,0 +1,171 @@
+/* 汉口 1988 • 35mm dialogue stage. The playing street is the backdrop.
+   Artwork is painted separately from the live, accessible Chinese captions. */
+#story88.illustrated9{
+ --ink9:#102a2a;--brass9:#f5c878;--paper9:#fff3d1;--rust9:#aa3723;
+ --in9:max(5vw,var(--x));--out9:max(5vw,var(--r));--rail9:clamp(105px,12vw,174px);
+ --film9:clamp(16px,2.6dvh,34px);--top9:max(var(--y),var(--film9));
+ position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+ padding:0;overflow:hidden;border:0;isolation:isolate;box-shadow:none;outline:0;touch-action:manipulation;
+ background:linear-gradient(180deg,#0c2426ad,transparent 25%,transparent 56%,#112b2be0 95%),
+ radial-gradient(ellipse at center 54%,transparent 41%,#09232180 100%);
+ color:var(--paper9);font-family:var(--u8-ui,sans-serif);user-select:none;-webkit-user-select:none;
+}
+#story88.illustrated9[open]{
+ display:grid;grid-template-columns:minmax(0,1fr) min-content;grid-template-rows:auto minmax(0,1fr) auto;
+}
+#story88.illustrated9::backdrop{background:#172e2847;backdrop-filter:blur(3px) saturate(.78);-webkit-backdrop-filter:blur(3px) saturate(.78)}
+#story88.illustrated9::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(black 0 0) top/100% min(1.8dvh,16px) no-repeat,
+ radial-gradient(#ffedbe19 .65px,transparent 1px) 0 0/4px 4px;
+}
+#story88.illustrated9 header{
+ position:relative;grid-area:1/1/2/-1;justify-self:start;color:#fff5d7;
+ padding:0 12px 0 11px;margin:var(--top9) var(--out9) 0 var(--in9);
+ border:0;border-left:4px solid var(--brass9);background:none;pointer-events:none;
+ text-shadow:0 2px 3px #001512,0 1px 9px #001919cf;
+}
+#story88.illustrated9 #story88Kicker{
+ font:750 clamp(12px,1.3vw,17px)/1.32 var(--u8-ui);letter-spacing:.17em;color:#ffe0a3;margin:0 0 .24em;
+}
+#story88.illustrated9 #story88Title{
+ font:900 clamp(22px,min(3.25vw,4.25dvh),44px)/1.23 "STKaiti","KaiTi",var(--song);
+ letter-spacing:.07em;color:#fff1c8;transform:skew(-5deg);transform-origin:left bottom;
+}
+#story88 .stage9{
+ position:relative;grid-area:1/1/3/-1;align-self:start;min-height:0;min-width:0;
+ width:100%;height:calc(100% + min(6dvh,64px));--cap9:max(8.5dvh,calc(var(--top9) + 45px));
+ z-index:-1;pointer-events:none;overflow:hidden;isolation:isolate;
+}
+#story88 .stage9::after{
+ content:"";position:absolute;inset:0;z-index:6;
+ background:linear-gradient(180deg,transparent 0 55%,#0d2a2e26 69%,#0b2828cc 92%);
+}
+#story88 .actor9{
+ position:absolute;bottom:0;height:calc(100% - var(--cap9));width:53%;pointer-events:none;
+ transform-origin:center bottom;transform:scale(.91);filter:saturate(.64) brightness(.68);
+ transition:transform .27s ease-out,filter .22s ease-out,opacity .22s ease-out;
+}
+#story88 .hero9{left:0}
+#story88 .guest9{right:0}
+#story88 .actor9[data-lit=true]{z-index:2;transform:scale(1);filter:saturate(1.06) brightness(1.03)}
+#story88 .still9{display:block;width:100%;height:100%;object-position:center bottom;object-fit:contain;pointer-events:none}
+/* These paintings originally look to the right. Turn just this layer so
+   that 小满 and the other voice are actually looking at one another. */
+#story88 .guest9:is([data-name^=mother],[data-name^=aunt],[data-name^=mechanic],[data-name^=yan]) .still9{transform:scaleX(-1)}
+#story88 .actor9 .still9{
+ filter:drop-shadow(-3px 2px 0 #f9ce822e) drop-shadow(0 9px 14px #071d2052);
+ -webkit-mask-image:linear-gradient(180deg,#000 84%,transparent 100%);mask-image:linear-gradient(180deg,#000 84%,transparent 100%);
+}
+#story88:is([data-scene9=insert],[data-scene9=voice]) .guest9{opacity:.08;transform:translateX(24%) scale(.82)}
+#story88[data-scene9=solo] .hero9{left:23.5%}
+#story88 .insert9{
+ position:absolute;z-index:3;width:min(40vw,60dvh);height:min(40vw,60dvh);top:52%;right:8%;
+ transform:translateY(-50%);display:grid;grid-template-rows:minmax(0,1fr) 34px;justify-items:center;
+}
+#story88 .insert9::before{
+ content:"";position:absolute;z-index:-1;inset:-12%;border-radius:50%;
+ background:radial-gradient(ellipse at center,#ffd38188 10%,#ffe6a64d 39%,transparent 66%);
+}
+#story88 .prop9{width:100%;height:100%;transform:rotate(-5deg);filter:drop-shadow(4px 12px 9px #04151459)}
+#story88 .prop9 .still9{object-position:center}
+#story88 .wave9{gap:3px;display:flex;align-items:center;justify-content:center;height:34px;filter:drop-shadow(0 1px 4px #092925)}
+#story88 .wave9 i{width:3px;background:#ffe6a1;transform-origin:center}
+#story88 .prop9[data-name=box]+.wave9{display:none}
+#story88.illustrated9 .speech88{
+ --tail9:24%;grid-area:3/1/4/-1;position:relative;margin:0;
+ padding:clamp(31px,4.7dvh,49px) calc(var(--out9) + var(--rail9) + 20px) max(var(--b),4dvh) var(--in9);
+ min-height:clamp(155px,23dvh,255px);max-height:50dvh;
+ background:radial-gradient(#e4c6870d .7px,transparent 1px) 0 0/4px 4px,
+ linear-gradient(115deg,#092a29f5,#0c2428f8 60%,#112c2cf7);
+ border-top:2px solid var(--brass9);box-shadow:0 -8px 25px #081c1f42,inset 0 4px 0 #173936,inset 0 5px 0 #b58c5261;
+}
+#story88.illustrated9[data-focus9=guest] .speech88,#story88.illustrated9[data-focus9=prop] .speech88{--tail9:76%}
+#story88.illustrated9 .speech88::before{
+ content:"";position:absolute;top:-12px;left:var(--tail9);width:19px;height:19px;transform:rotate(45deg);
+ border-top:2px solid var(--brass9);border-left:2px solid var(--brass9);background:#102e2b;
+ transition:left .23s ease-out;
+}
+#story88.illustrated9 #story88Speaker{
+ position:absolute;top:-1.03em;left:var(--in9);isolation:isolate;min-width:5.5em;max-width:62vw;
+ color:#fff2c8;padding:.38em 1.4em .4em 1.25em;letter-spacing:.12em;text-align:center;
+ font:900 clamp(19px,2vw,27px)/1.22 var(--song);text-shadow:0 1px 1px #47140c;
+}
+#story88.illustrated9 #story88Speaker::before{
+ content:"";position:absolute;inset:0;z-index:-1;transform:skew(-10deg);
+ border:2px solid var(--brass9);background:linear-gradient(95deg,#9f3221,#bd432b);box-shadow:3px 3px 0 #061f1dba,inset 0 -4px 0 #74281955;
+}
+#story88[data-focus9=prop] #story88Speaker::before{background:linear-gradient(105deg,#234647,#276457)}
+#story88.illustrated9 #story88Text{
+ min-height:0;margin:0;max-height:calc(50dvh - 110px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+ color:var(--paper9);font:600 clamp(19px,min(2vw,3.2dvh),32px)/1.58 var(--u8-ui);letter-spacing:.045em;
+ text-shadow:0 1px 0 #001813;text-wrap:pretty;
+}
+#story88.illustrated9 footer{
+ position:relative;grid-area:3/2/4/3;align-self:center;display:grid;justify-items:end;gap:8px;
+ padding:0;margin:0 var(--out9) 0 0;background:none;border:none;
+}
+#story88.illustrated9 #story88Num{font:800 15px/1 var(--u8-digit);color:var(--brass9);letter-spacing:.075em}
+#story88.illustrated9 #story88Next{
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:51px;min-width:var(--rail9);
+ padding:9px 12px;color:var(--ink9);background:#f2cc82;border:1px solid #ffefc6;
+ box-shadow:0 3px 0 #794421;font:900 clamp(16px,1.7vw,23px)/1.25 var(--song);letter-spacing:.1em;
+}
+#story88.illustrated9 #story88Next::after{content:"";border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+#story88.illustrated9 #story88Next:focus-visible{outline:3px solid #ffe7a9;outline-offset:4px}
+#story88.illustrated9 #story88Next:hover{background:#ffe6ad}
+#story88.illustrated9 #story88Next:active{transform:translateY(2px);box-shadow:0 1px 0 #794421}
+@media(max-aspect-ratio:1/1){
+ #story88.illustrated9{--in9:max(6vw,var(--x));--out9:max(6vw,var(--r))}
+ #story88 .stage9{--cap9:max(calc(var(--top9) + 60px),10dvh);height:calc(100% + 6vw)}
+ #story88 .actor9{width:88%;opacity:.65;transform:scale(.88);filter:saturate(.55) brightness(.72)}
+ #story88 .hero9{left:-34%}
+ #story88 .guest9{right:-34%}
+ #story88 .actor9[data-lit=true]{width:110%;opacity:1;transform:none}
+ #story88 .hero9[data-lit=true]{left:-17%;right:auto}
+ #story88 .guest9[data-lit=true]{right:-17%;left:auto}
+ #story88[data-scene9=solo] .hero9{left:-5%}
+ #story88[data-scene9=insert] .hero9{left:-19%;width:100%}
+ #story88[data-scene9=voice] .hero9{left:-11%;width:100%}
+ #story88 .insert9{width:min(62vw,43dvh);height:min(62vw,43dvh);right:3%;top:63%}
+ #story88[data-scene9=insert] .insert9{top:56%;right:8%;width:75%;height:min(75vw,47dvh)}
+ #story88.illustrated9 .speech88{
+  --tail9:51%;min-height:clamp(186px,25dvh,255px);
+  padding:28px var(--out9) calc(var(--b) + 62px) var(--in9);
+ }
+ #story88.illustrated9[data-focus9=guest] .speech88{--tail9:68%}
+ #story88.illustrated9 #story88Text{font-size:clamp(17px,4.45vw,24px);line-height:1.53;max-height:calc(50dvh - 123px);letter-spacing:.025em}
+ #story88.illustrated9 footer{
+  grid-area:3/1/4/-1;align-self:end;display:flex;justify-content:space-between;
+  margin:0 var(--out9) var(--b) var(--in9);
+ }
+ #story88.illustrated9 #story88Next{min-height:44px;min-width:102px}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #story88.illustrated9{--in9:max(4vw,var(--x));--out9:max(4vw,var(--r));--rail9:95px;--top9:max(9px,var(--y))}
+ #story88.illustrated9 header{padding-left:8px}
+ #story88.illustrated9 #story88Kicker{font-size:11px;margin:0 0 1px}
+ #story88.illustrated9 #story88Title{font-size:19px}
+ #story88 .stage9{--cap9:9dvh}
+ #story88 .hero9{left:2%}#story88 .guest9{right:2%}
+ #story88.illustrated9 .speech88{
+  padding:22px calc(var(--out9) + var(--rail9) + 12px) max(11px,var(--b)) var(--in9);
+  min-height:97px;max-height:47dvh;
+ }
+ #story88.illustrated9 #story88Speaker{font-size:16px;padding:.34em 1em}
+ #story88.illustrated9 #story88Text{font-size:16px;line-height:1.44;max-height:calc(47dvh - 57px)}
+ #story88.illustrated9 footer{gap:5px}
+ #story88.illustrated9 #story88Next{min-height:42px;font-size:15px;padding:7px 9px}
+ #story88.illustrated9 #story88Num{font-size:13px}
+ #story88 .wave9{transform:scale(.75)}
+}
+@media (prefers-reduced-motion:no-preference){
+ #story88.illustrated9[open] .stage9{animation:art9-reveal .28s ease-out both}
+ #story88.illustrated9[open] .speech88{animation:art9-band .24s ease-out both}
+ #story88 .wave9 i{animation:art9-meter .48s ease-in-out infinite alternate}
+ #story88 .wave9 i:nth-child(2n){animation-delay:-.22s;animation-duration:.31s}
+ #story88 .wave9 i:nth-child(3n){animation-delay:-.46s;animation-duration:.68s}
+ @keyframes art9-reveal{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
+ @keyframes art9-band{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+ @keyframes art9-meter{from{transform:scaleY(.4)}to{transform:scaleY(1.1)}}
+}

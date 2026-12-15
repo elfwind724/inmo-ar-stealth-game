@@ -120,7 +120,7 @@ function makeViews(T,scene){
    face.position.set(0,1.43,.052*side);face.rotation.y=side===1?0:PI;notice.add(face);
    box(notice,side*.48,.8,0,.068,1.6,.08);
  }
- box(notice,0,1.43,0,1.24,1.49,.1);notice.position.set(RACE_SPOT.x,.04,RACE_SPOT.z);notice.rotation.y=1.84;
+ box(notice,0,1.43,0,1.24,1.49,.1);notice.position.set(RACE_SPOT.x-1.2,.04,RACE_SPOT.z);notice.rotation.y=1.84;
  let built=false,gate,board,racerViews,labels,arrowMesh;
  function build(){
    if(built)return;
@@ -182,7 +182,7 @@ function makeViews(T,scene){
    });
  }
  return {
-   show(s){if(s)build();notice.visible=!s;root.visible=s;},
+   show(s){if(s)build();notice.visible=true;root.visible=s;},
    draw(r,weather,S){
      const g=gates[r.next];gate.position.set(g.x,0,g.z);gate.rotation.y=-g.yaw;
      board.material=labels[r.next===gates.length-1&&r.lap+1<r.laps?gates.length:r.next];

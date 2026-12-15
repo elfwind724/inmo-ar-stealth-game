@@ -12,6 +12,16 @@ function el(tag,cls,label) {
 function button(cls,label,fn) {
  const n=el('button',cls,label); n.type='button'; n.onclick=fn; return n;
 }
+// Art IDs are a closed mapping, never filenames read from a save.
+const artwork9 = new Map(Object.entries({
+ ice:'ice',mianwo:'mianwo',soda:'soda',noodles:'noodles',oil:'oil',empty:'empty',questBottle:'empty',
+ tape0:'box',tape1:'bill',tape2:'radio',tape3:'tape',tape4:'tape',cap:'cap',
+ ticket:'ticket',glass:'glass',sounds:'sounds',coupon:'coupon',side:'letter'
+}));
+function picture9(id,cls){
+ const img=el('img',cls);img.alt='';img.src='./art9/'+id+'.webp';
+ img.draggable=false;img.decoding='async';return img;
+}
 function meter(title,v,max) {
  const line=el('label','meter'), p=el('progress');
  p.max=Math.max(1,num(max));p.value=Math.max(0,num(v));
@@ -41,6 +51,47 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
  const sheet=el('section','sheet');sheet.id='j88-sheet';sheet.tabIndex=0;
  const status=el('footer','note');status.setAttribute('role','status');
  dialog.append(head,nav,sheet,status);document.body.append(dialog);
+ // The native top layer keeps a close look at one item independent of the
+ // underlying ledger. Browsing souvenirs never consumes inventory or pays.
+ const inspect=el('dialog','inspect'), bin=el('div','specimen'),caption=el('div','legend');
+ const count=el('small','count'),label=el('h2','label'),words=el('p','detail'),steps=el('div','steps');
+ const previous=button('previous','上一件',()=>flip(-1)),next=button('next','下一件',()=>flip(1));
+ const putBack=button('putback','收好',()=>inspect.close());
+ inspect.id='j88-inspect9';label.id='j88-thing9';words.id='j88-detail9';
+ inspect.setAttribute('aria-labelledby',label.id);inspect.setAttribute('aria-describedby',words.id);
+ caption.setAttribute('aria-live','polite');caption.setAttribute('aria-atomic','true');
+ previous.setAttribute('aria-keyshortcuts','ArrowLeft');next.setAttribute('aria-keyshortcuts','ArrowRight');
+ caption.append(count,label,words);steps.append(previous,putBack,next);inspect.append(bin,caption,steps);document.body.append(inspect);
+ let gallery=[],cursor=0,source=null;
+ function flip(delta){
+  if(!gallery.length)return;
+  cursor=(cursor+delta+gallery.length)%gallery.length;
+  const x=gallery[cursor];count.textContent=pad(cursor+1)+' / '+pad(gallery.length);
+  label.textContent=x.name;words.textContent=x.desc||'';
+  const art=picture9(x.image,'closeup');bin.textContent='';bin.append(art);
+  previous.hidden=next.hidden=gallery.length<2;
+ }
+ function illustrate(row,x){
+  const image=artwork9.get(x.id);if(!image)return;
+  const idx=gallery.length;gallery.push({image,name:x.name,desc:x.desc});
+  const thumb=button('inspectKey','',()=>{
+    if(inspect.open)return;
+    source=thumb;cursor=idx;flip(0);inspect.showModal();putBack.focus({preventScroll:true});
+  });
+  thumb.dataset.uid='inspect:'+x.id;thumb.setAttribute('aria-label','端详：'+x.name);
+  thumb.setAttribute('aria-haspopup','dialog');thumb.append(picture9(image,'thumbnail'));
+  row.dataset.art=image;row.append(thumb);
+ }
+ inspect.addEventListener('keydown',e=>{
+  e.stopPropagation();if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key==='Escape'||e.code==='KeyJ'){e.preventDefault();inspect.close();return;}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(!e.repeat)flip(e.key==='ArrowLeft'?-1:1);}
+ });
+ inspect.addEventListener('close',()=>{
+  if(inspect.open)return;
+  if(dialog.open&&source?.isConnected)source.focus({preventScroll:true});
+  source=null;bin.textContent='';
+ });
 
  function paintHUD(v){
   const low=num(v.energy)<=num(v.maxEnergy)*.25;
@@ -53,7 +104,7 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
   const v=read()||{};paintHUD(v);
   if(!dialog.open)return;
   const pos=sheet.scrollTop||0, old=document.activeElement?.dataset?.uid;
-  const focusTargets=new Map();
+  const focusTargets=new Map();gallery=[];sheet.dataset.page=page;
   for(const [key,b] of Object.entries(tabs))b.setAttribute('aria-pressed',String(key===page));
   purse.textContent=cash(v.money)+' · '+num(v.points)+' 技能点';
   status.textContent=v.saved===false?'仅本次有效 · 浏览器未能保存':'本机自动保存 · 不跨浏览器同步';
@@ -76,10 +127,11 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
   }
   if(page==='player'){
    const hero=v.hero||{}, intro=el('article','identity'), bio=el('div','bio');
-   const tape=el('div','tape');tape.setAttribute('aria-hidden','true');tape.append(el('span','','汉口  ·  88'),el('i'));
+   const photo=el('div','portrait');photo.setAttribute('aria-hidden','true');
+   photo.append(picture9('hero-avatar','avatar'));
    bio.append(el('h3','',hero.name||'林小满'),el('strong','', (hero.age||19)+' 岁  /  '+(hero.role||'修理铺学徒')+'  ·  '+num(v.level)+' 级'));
    bio.append(el('p','',hero.bio||'白天修机器，收了工，就带着录音机上街。'));
-   intro.append(bio,tape);sheet.append(intro,meter('体力',v.energy,v.maxEnergy),meter('经验',v.xp,v.nextXP));
+   intro.append(photo,bio);sheet.append(intro,meter('体力',v.energy,v.maxEnergy),meter('经验',v.xp,v.nextXP));
    if(v.mission)sheet.append(entry(v.mission.title,v.mission.objective,'眼下要紧事'));
    heading('本领','属性');
    for(const a of v.attributes||[])sheet.append(entry(a.name,a.desc,String(a.value)));
@@ -94,7 +146,7 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
    if(items.some(x=>x.returnOnly)&&!(v.nearShop??shopVisit))note('空瓶要带到周姨的汽水铺退。');
    if(!items.length)note('口袋还空着。逛逛街边小店，或帮街坊搭把手。');
    for(const x of items){
-    const row=entry(x.name,x.desc,'× '+x.qty);
+    const row=entry(x.name,x.desc,'× '+x.qty);illustrate(row,x);
     control(row,'use',x,x.returnOnly?'退瓶':x.usable?'使用':'暂不可用',x.usable&&(!x.returnOnly||(v.nearShop??shopVisit)));sheet.append(row);
    }
   }else if(page==='shop'){
@@ -102,7 +154,7 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
    heading('街坊小铺',cash(v.money));
    note(access?'按游戏内价钱结账，买下的东西放进物品栏。':v.shopHint||'先看看货。到周姨的汽水铺，才能买东西和退瓶。');
    for(const x of goods){
-    const row=entry(x.name,x.desc,'已有 '+num(x.qty));
+    const row=entry(x.name,x.desc,'已有 '+num(x.qty));illustrate(row,x);
     control(row,'buy',x,(access?'买 ':'')+cash(x.price),access&&x.canBuy!==false);
     sheet.append(row);
    }
@@ -110,7 +162,7 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
    const list=v.collections||[];heading('街巷拾遗',list.filter(x=>x.found).length+' / '+list.length);
    list.forEach((x,i)=>{
     const row=entry(pad(i+1)+'　'+(x.found?x.name:'未收录'),x.found?x.desc:x.hint,x.found?'已收入':'线索');
-    row.dataset.found=String(!!x.found);sheet.append(row);
+    row.dataset.found=String(!!x.found);if(x.found)illustrate(row,x);sheet.append(row);
    });
   }else if(page==='challenge'){
    const list=v.challenges||[];heading('街头挑战',list.filter(x=>x.done).length+' / '+list.length);
@@ -141,10 +193,11 @@ export function createJournal88({read=()=>({}),onAction=()=>{},onOpen=()=>{},onC
   }
   go(key);tabs[page].focus({preventScroll:true});
  }
- function close(){if(dialog.open)dialog.close();}
+ function close(){if(inspect.open)inspect.close();if(dialog.open)dialog.close();}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
+  if(inspect.open)inspect.close();
   shopVisit=false;onClose();opener?.focus?.({preventScroll:true});opener=null;
  });
  dialog.addEventListener('keydown',e=>{

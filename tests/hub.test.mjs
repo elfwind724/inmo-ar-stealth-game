@@ -93,7 +93,7 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
   const projectPath = '/hankou-1988/';
   const root = path.join(output, 'hankou-1988');
   const document = new JSDOM(await fs.readFile(path.join(root, 'index.html'), 'utf8')).window.document;
-  for (const id of ['courtyardTour', 'marbleCanvas', 'viewpoint', 'winterTour', 'busTour88', 'activityStart8', 'snowTour8']) {
+  for (const id of ['courtyardTour', 'marbleCanvas', 'viewpoint', 'winterTour', 'busTour88', 'activityStart8', 'snowTour8', 'replayOpening9']) {
     assert.ok(document.getElementById(id), `Missing gameplay control: ${id}`);
   }
   const files = await fs.readdir(root, { recursive: true });
@@ -105,6 +105,11 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
   }
   for (const module of ['city88.js','race7.js','ride7.js','alley7.js','repair7.js','life7.js','streetguide8.js','snowfight8.js','tape8.js','ui8.js','ui8.css','ui8-icons.svg','ui8-frame.svg']) {
     await assertPublishedReference('./' + module, projectPath);
+  }
+  const art = await fs.readdir(path.join(root,'art9'));
+  assert.equal(art.filter(name=>name.endsWith('.webp')).length,33);
+  for(const f of ['hero.webp','hero-avatar.webp','mother-worried.webp','radio.webp']) {
+    await assertPublishedReference('./art9/'+f,projectPath);
   }
   await assertPublishedReference('./audio/hankou-theme.mp3', projectPath);
   const voice = JSON.parse(await fs.readFile(path.join(root, 'audio/index.json'), 'utf8'));

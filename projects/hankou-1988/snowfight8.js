@@ -1,3 +1,4 @@
+import {createSnowFx9} from './snowfx9.js';
 export const snowSpot8={id:'snow8',name:'汉正街空场 · 打雪仗',x:24,z:43.7};
 const G=7.2, EYE=1.50, C=Math.PI/2;
 export const SNOW_COVER8=Object.freeze([
@@ -71,15 +72,14 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
  const limits=[[21,37],[38,37],[38,51],[21,51],[21,37]];
  const boundary=new T.BufferGeometry().setFromPoints(limits.map(([x,z])=>new T.Vector3(x,.043,z)));
  root.add(new T.Line(boundary,wash));
- const {body,limbs}=buildHuman(T,{shirt:0x912f25,pants:0x283b41,skin:0xc18564,variant:7});
+ const {body,limbs,head:yanHead}=buildHuman(T,{shirt:0x912f25,pants:0x283b41,skin:0xc18564,variant:2,articulate:true});
  const coat=attachWinterCoat?.(T,body,limbs,2);coat?.(true);root.add(body);
  const pile=new T.Group();const snowGeo=new T.SphereGeometry(.5,12,9);
  for(let i=0;i<7;i++){const m=new T.Mesh(snowGeo,white);m.position.set(29.8+(i%3)*.46,.24+Math.floor(i/3)*.28,44.84+(i%2)*.3);m.scale.set(1,.78,1);pile.add(m);}
  root.add(pile);
- const popM=new T.MeshBasicMaterial({color:0xfbf5e2,transparent:true,opacity:.9});
- const burst=new T.InstancedMesh(new T.SphereGeometry(.038,6,5),popM,16);burst.frustumCulled=false;root.add(burst);burst.visible=false;
- const dummy=new T.Object3D(),look=new T.Vector3();
- let active=false,old=null,round=0,time=0,roundLeft=44,own=0,opponent=0,held=false,charge=0,shot=null,rival=null,reply=4.8,ending=false,blip=0,dust=null;
+ const look=new T.Vector3();
+ const fx=createSnowFx9({T,root,hud,camera,body,head:yanHead,limbs,avatarBody,tone});
+ let active=false,old=null,round=0,time=0,roundLeft=44,own=0,opponent=0,held=false,charge=0,shot=null,rival=null,reply=4.8,ending=false;
  let pointers=new Map(),tilting=false,baseline=null,gotMotion=false,duckWanted=true,peek=0,shownCover='',enemyAim=null,enemyPeek=0;
  function coverage(){return snowShelter8(playerAim,body.position);}
  function exposed(){return !duckWanted||held||peek>0||!coverage();}
@@ -122,8 +122,8 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
  function resetRound(){
   safeFeet();
   playerAim.x=S.x;playerAim.z=S.z;
-  round++;time=own=opponent=0;roundLeft=44;reply=3.7;shot=rival=dust=null;held=false;charge=peek=0;ending=false;duckWanted=true;enemyAim=null;enemyPeek=0;
-  balls.forEach(x=>{x.visible=false;});burst.visible=false;blip=0;retry.hidden=true;hold.hidden=false;body.position.set(33.3,-.42,43.6);resetAim();
+  round++;time=own=opponent=0;roundLeft=44;reply=3.7;shot=rival=null;held=false;charge=peek=0;ending=false;duckWanted=true;enemyAim=null;enemyPeek=0;
+  balls.forEach(x=>{x.visible=false;});fx.reset(true);retry.hidden=true;hold.hidden=false;body.position.set(33.3,-.42,43.6);resetAim();
   notice.textContent='找木箱、矮墙遮身。蹲下时有掩体才安全，蓄力会探身；红线重投得 2 分，先到 5 分赢。';showPower();
  }
  function open(){
@@ -133,14 +133,14 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
  }
  function close(){
   if(!active)return;active=false;held=false;charge=0;tilting=false;baseline=null;pointers.clear();window.removeEventListener('deviceorientation',motion);
-  S.weatherMode=old.weatherMode;hud.hidden=true;root.visible=false;document.body.classList.remove('snowfight8-active');tilt.textContent='晃手机瞄准';onClose();
+  fx.reset();S.weatherMode=old.weatherMode;hud.hidden=true;root.visible=false;document.body.classList.remove('snowfight8-active');tilt.textContent='晃手机瞄准';onClose();
  }
  function finish(){
   ending=true;held=false;charge=0;hold.hidden=true;retry.hidden=false;
   notice.textContent=own>opponent?'赢了！阿燕抖了抖帽子，说再来一局。':own===opponent?'平手。阿燕说，先喝口热的再来。':'这盘阿燕占上风。记住红线的落点，下一盘再来。';
+  fx.finish(own>opponent,own===opponent);
   onComplete({score:own,won:own>opponent,against:opponent});
  }
- function puff(p){dust={x:p.x,y:Math.max(.09,p.y),z:p.z};blip=.34;tone(120,.09,.028,70,'triangle');}
  function update(dt){
   if(!active)return;
   time+=dt;if(!ending)roundLeft=Math.max(0,roundLeft-dt);
@@ -151,7 +151,6 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
   const lane=showEnemy?(enemyAim?.lane??body.position.z):43.67+Math.sin(time*1.17+round*.63)*.60;
   body.position.set(33.0+(showEnemy?-.66:.08),showEnemy?-.02:-.45,lane);
   body.rotation.y=-Math.atan2(playerAim.x-body.position.x,body.position.z-playerAim.z);
-  for(const {L,A,side} of limbs){A.rotation.x=-.3+(rival?.age<.15?-1:0)*side;L.rotation.x=.21*Math.cos(time*3)*side;}
   if(!ending&&time>=reply-.74&&!rival&&!enemyAim){
     enemyAim={at:reply,lane:43.67+(Math.round(reply)%2?.94:-.94),x:playerAim.x,z:playerAim.z};
     notice.textContent='阿燕从墙后探出来了。缩回掩体，或趁她露身先丢。';
@@ -184,16 +183,9 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
      if((hitCover||shielded)&&!ending)notice.textContent=i?'掩体挡住了雪球。可以等她缩回去，再换位置。':'雪球被掩体挡住了，换个角度或等阿燕探身。';
      if(hits&&!ending){if(i){opponent++;notice.textContent='雪花飞到帽檐上了！阿燕 +1。';}
        else{own+=o.heavy?2:1;notice.textContent=o.heavy?'重投命中！小满 +2。':'打中袖口！小满 +1。';}}
-     puff(p);b.visible=false;if(i)rival=null;else shot=null;
+     if(!ending)fx.impact(p,{enemy:i===1,hit:hits,heavy:o.heavy,cover:hitCover&&snowCoverHit8(p,.10),shielded});
+     b.visible=false;if(i)rival=null;else shot=null;
    }
-  }
-  if(blip>0&&dust){
-   blip=Math.max(0,blip-dt);const f=1-blip/.34;
-   burst.visible=blip>0;popM.opacity=1-f;
-   for(let i=0;i<burst.count;i++){const a=i*2.39996;
-    dummy.position.set(dust.x+Math.cos(a)*f*(.25+(i%3)*.15),dust.y+Math.sin(f*Math.PI)*(.12+(i%4)*.1),dust.z+Math.sin(a)*f*.53);
-    dummy.updateMatrix();burst.setMatrixAt(i,dummy.matrix);}
-   burst.instanceMatrix.needsUpdate=true;
   }
   if(!ending&&(own>=5||opponent>=5||roundLeft<=0))finish();
   const preview=held?charge:.36,shown=!ending&&!shot&&(held||!duckWanted);
@@ -210,7 +202,7 @@ export function createSnowfight8({T,scene,S,camera,canvas,avatar,avatarBody,isBl
   const eyeZ=playerAim.z+Math.cos(playerAim.yaw)*2.15+Math.sin(playerAim.yaw)*.39;
   camera.position.set(eyeX,height,eyeZ);
   look.set(playerAim.x+Math.sin(playerAim.yaw)*Math.cos(playerAim.pitch)*13,1.54+Math.sin(playerAim.pitch)*13,playerAim.z-Math.cos(playerAim.yaw)*Math.cos(playerAim.pitch)*13);
-  camera.lookAt(look);showPower();
+  camera.lookAt(look);fx.update(dt,{aim:!!enemyAim&&!ending,flight:rival?.age,showEnemy,ending});showPower();
  }
  function motion(e){
   if(!active||!tilting||!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return;

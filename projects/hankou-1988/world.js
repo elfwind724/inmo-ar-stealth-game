@@ -234,7 +234,20 @@ export function makeWorld(T,scene){
  for(let s of [-1,1])for(let j=-2;j<3;j++)b(85+s*2.7,1.55,j*3.9,.18,3.15,.18,red);
  for(let s of [-1,1])b(69.6,2.16,s*3.64,.51,4.28,.54,'#d7b68e');b(69.6,4.2,0,.57,1.36,8.6,navy);label('民生路客运码头',69.29,4.2,0,8.42,1.29,navy,cream,-PI/2);
  // Upstream in the compressed scene; both road and railway decks are modeled.
- buildWuhanBridge(T,scene,[73,98],[170,58],-.815,snowSurface);
+ // Use the same two fairways for navigation and pier placement. A skewed
+ // 4.55 x 10.58 m pier cap projects 4.12 m to each side in X; the rolling
+ // hull occupies up to 3.56 m on either side of its path. Allow 9 m per side.
+ // This retains the original bridge ends and all nine compressed spans.
+ const riverAxis=120,R=18,nearLane=riverAxis-R,farLane=riverAxis+R,halfChannel=9;
+ const bridgeFrom=[73,98],bridgeTo=[170,58],pierXs=[bridgeFrom[0]];
+ function spansTo(end,count){
+  const start=pierXs[pierXs.length-1];
+  for(let i=1;i<=count;i++)pierXs.push(start+(end-start)*i/count);
+ }
+ spansTo(nearLane-halfChannel,2);spansTo(nearLane+halfChannel,1);
+ spansTo(farLane-halfChannel,2);spansTo(farLane+halfChannel,1);
+ spansTo(bridgeTo[0],3);
+ buildWuhanBridge(T,scene,bridgeFrom,bridgeTo,-.815,snowSurface,pierXs);
  // Across the compressed river: a low bank, warehouses and little rows of worker housing, not a contemporary skyline.
  const afar=new T.Group();scene.add(afar);
  b(170,-.19,0,21,.88,294,'#81766b',0,0,0,afar);
@@ -453,9 +466,8 @@ export function makeWorld(T,scene){
  }
  for(const [target,geos] of batch)for(const [g,entries] of geos){let mesh=new T.InstancedMesh(g,materialFor.get(g)||white,entries.length);entries.forEach(([mat,c],i)=>{mesh.setMatrixAt(i,mat);mesh.setColorAt(i,c)});mesh.computeBoundingSphere?.();target.add(mesh)}
  batch.clear();
- // A continuous one-way route: the keel's pointed end is local -Z. In both bridge
- // passages the vessel clears the piers (near lane x=102, outer lane x=138).
- const straight=118,R=18,arc=PI*R,route=straight*4+2*arc;
+ // Continuous one-way route. The pointed end of the keel is local -Z.
+ const straight=118,arc=PI*R,route=straight*4+2*arc;
  const knots=5.8,ramp=9,berth=10,travel=route/knots+ramp,voyageSeconds=travel+berth;
  const turnEnd=straight+arc,returnStart=turnEnd+straight*2;
  const smooth=x=>x*x*(3-2*x);
@@ -469,13 +481,17 @@ export function makeWorld(T,scene){
   let x,z,vx,vz;
   if(s<straight||s>=returnStart+arc){
    z=s<straight?-s:route-s;
-   // The last 12 m of docking are straight; no lateral sliding at the pontoon.
-   let f=Math.max(0,Math.min(1,(Math.abs(z)-12)/36));
-   x=92.55+9.45*smooth(f);vx=-Math.sign(z)*9.45*6*f*(1-f)/36;vz=-1;
+   // Keep the full ~15 m bow/stern clear before swinging: past the pontoon
+   // (z=9) on return, past the overhanging cargo crane (z=-26.5) outbound.
+   // The eased curve and its tangent join both straights at zero curvature.
+   const dockX=92.55,run=36,lead=z<0?43:25;
+   const f=Math.max(0,Math.min(1,(Math.abs(z)-lead)/run));
+   x=dockX+(nearLane-dockX)*f*f*f*(10+f*(6*f-15));
+   vx=-Math.sign(z)*(nearLane-dockX)*30*f*f*(1-f)*(1-f)/run;vz=-1;
   }else if(s<turnEnd){
-   let a=(s-straight)/R;x=120-R*Math.cos(a);z=-straight-R*Math.sin(a);vx=Math.sin(a);vz=-Math.cos(a)
-  }else if(s<returnStart){x=138;z=s-turnEnd-straight;vx=0;vz=1}
-  else{let a=(s-returnStart)/R;x=120+R*Math.cos(a);z=straight+R*Math.sin(a);vx=-Math.sin(a);vz=Math.cos(a)}
+   let a=(s-straight)/R;x=riverAxis-R*Math.cos(a);z=-straight-R*Math.sin(a);vx=Math.sin(a);vz=-Math.cos(a)
+  }else if(s<returnStart){x=farLane;z=s-turnEnd-straight;vx=0;vz=1}
+  else{let a=(s-returnStart)/R;x=riverAxis+R*Math.cos(a);z=straight+R*Math.sin(a);vx=-Math.sin(a);vz=Math.cos(a)}
   const yaw=Math.atan2(-vx,-vz);
   ship.position.set(x,.044*Math.sin(t*1.58),z);ship.rotation.set(0,yaw,.012*Math.sin(t*.86),'YXZ');
   // Horizontal foam follows the stern but stays at water level as the hull rolls.
