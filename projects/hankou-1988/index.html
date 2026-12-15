@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#142f2d">
+<title>汉口·一九八八｜一网兜汽水</title>
+<meta name="description" content="逛一段八十年代的汉口老街，骑车、打珠子，在民生路码头看江雪。">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./marbles.css">
+</head>
+<body>
+<main id="view" aria-label="老汉口三维街景，拖动转动视角"></main>
+<section id="title" aria-labelledby="name">
+  <div class="cover">
+    <div class="issue"><i aria-hidden="true"></i> 武汉市 <b></b> 盛夏 <b></b> 1988</div>
+    <h1 id="name" aria-label="汉口·一九八八"><span>汉口</span><strong>一九八八</strong></h1>
+    <p class="story">一网兜汽水，半个汉口的夏天。</p>
+  </div>
+  <div class="boarding">
+    <button id="start" type="button" disabled aria-busy="true"><span id="startLabel">街景准备中</span><i aria-hidden="true"></i>
+      <svg viewBox="0 0 68 44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="14" cy="29" r="11"/><circle cx="54" cy="29" r="11"/>
+        <path d="m14 29 10-15 8 15H14zm18 0 14-16-22 1m-3-7 3 7m-7-7h9m28 22L44 5h8q5 0 3 4M7 14h15m9 18 5 2"/>
+        <circle cx="32" cy="29" r="2.4"/>
+      </svg>
+    </button>
+    <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button></div>
+    <div class="firsttip"><span class="desktop">按住方向键移动，拖动画面转身</span><span class="mobile">左手移动，右手拖动画面转身</span></div>
+  </div>
+  <div class="folio"><span>江城旧事</span><i></i><a href="/" aria-label="返回 Yiage 项目集">项目集首页 ↗</a></div>
+</section>
+<section id="hud" aria-label="游戏控制" hidden>
+  <div id="goal">
+    <div class="statusline"><b aria-hidden="true"></b><span id="status"></span></div>
+    <div id="objective" aria-live="polite"></div>
+    <button id="tourView" type="button" hidden>去江边看大桥</button>
+  </div>
+  <aside class="guide">
+    <canvas width="156" height="126" id="map" aria-label="街区小地图"></canvas>
+    <div class="utility">
+      <button type="button" id="audio" aria-label="切换声音">声音</button>
+      <button type="button" id="music" aria-label="切换背景音乐" aria-pressed="true">音乐：开</button>
+      <button type="button" id="weather" aria-label="切换街区天气">天气：晴</button>
+      <button type="button" id="book" aria-label="查看手记及操作说明">手记</button>
+      <button id="viewpoint" type="button" aria-keyshortcuts="V">第一人称</button>
+    </div>
+  </aside>
+  <div id="caption" role="status" aria-live="polite"></div>
+  <div id="hint" aria-live="polite"></div>
+  <div id="joystick" aria-label="拖动摇杆行走"><div id="knob"></div></div>
+  <div id="actions">
+    <button id="replay" type="button" aria-label="重听上一句">重听</button>
+    <button id="ride" type="button">骑车</button>
+    <button id="interact" type="button">互动</button>
+  </div>
+</section>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <header><h2 id="panelTitle">汉口手记</h2><button type="button" id="close" autofocus>返回街头</button></header>
+  <div class="pages">
+    <div class="controls">
+      <h3>怎么逛</h3>
+      <p class="desktop">WASD 或方向键移动，按住 Shift 快跑，拖动画面转身。E 交谈，F 骑车或下车，R 重听，M 切换对白声音，B 切换背景音乐，G 切换天气，V 切换第一／第三人称。</p>
+      <p class="mobile">左手拖动摇杆，右手划动街景转身。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。</p>
+    </div>
+    <div id="history"></div>
+    <a class="hub-journal-back" href="/">← 返回项目集首页</a>
+    <button type="button" id="reset">重新开始</button>
+  </div>
+</dialog>
+<dialog id="marblePanel" aria-labelledby="marbleTitle">
+ <header class="marble-header">
+  <div><div class="marble-kicker">台北一村 · 院门口</div><h2 id="marbleTitle">打珠子</h2></div>
+  <button id="marbleExit" type="button">退出这盘</button>
+ </header>
+ <div class="marble-score" aria-label="双方比分">
+  <div class="marble-side"><b class="score-name">你</b><strong id="marbleYou">0</strong><small id="marbleYourShots">剩 4 手</small></div>
+  <div id="marbleRecord">第一盘 · 七颗珠子</div>
+  <div class="marble-side"><b class="score-name">小顺</b><strong id="marbleRival">0</strong><small id="marbleTheirShots">剩 4 手</small></div>
+ </div>
+ <canvas id="marbleCanvas" width="480" height="429" tabindex="0" aria-label="玻璃珠和粉笔圈；方向键瞄准，空格弹珠"></canvas>
+ <p id="marbleTurn" role="status" aria-live="polite"></p>
+ <div class="marble-controls">
+   <button id="marbleLeft" type="button" aria-label="向左瞄准">◀</button>
+   <button id="marbleRight" type="button" aria-label="向右瞄准">▶</button>
+   <label for="marblePower">力道 <span id="marblePowerNumber">72%</span><input id="marblePower" type="range" min="12" max="100" value="72"></label>
+   <button id="marbleShot" type="button">弹出去</button>
+ </div>
+ <p class="marble-help">按住白珠往后拉，松手出珠。虚线瞄准，金线蓄力；彩珠出圈得分。</p>
+</dialog>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

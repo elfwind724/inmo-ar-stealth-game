@@ -1,0 +1,11 @@
+汉口·一九八八 · 武汉话拟音（合成试配）
+原创台词。由本地离线中文合成器生成，并进行方言读音和语调调整。非母语演员录音，不是历史音频。
+引擎语音模型：Piper zh-CN AISHELL-3，Apache-2.0
+https://huggingface.co/writeAPoemForYou/piper-voices-zh-AISHELL-3
+调型参考：武汉方言音系研究，东京外国语大学语言研究机构
+https://www.tufs.ac.jp/common/fs/ilr/contents/ronshuu/29/jilr29_sp_Wuhan%20Dialect%20of%20Mandarin%20Chinese14-23_Hu.pdf
+
+背景音乐：《一瓶汽水的工夫》
+原创器乐循环。拨弦、簧管、电钢琴、低音与轻鼓均以程序合成，不含外部录音。进入街区后播放，右上角可独立关闭。
+
+原创环境音：阵雨（石路、雨棚与滴水）、码头（江水、缆桩与远处发动机）。均为算法合成，不是当地录音。

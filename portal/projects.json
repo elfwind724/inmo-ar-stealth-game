@@ -26,5 +26,15 @@
     "image": "/portal-assets/inmo-downloads.svg",
     "action": "浏览应用",
     "source": "projects/downloads"
+  },
+  {
+    "id": "hankou-1988",
+    "title": "汉口·一九八八",
+    "description": "骑二八车逛老汉口，和街坊打珠子，再去民生路码头看一场江雪。",
+    "category": "game",
+    "path": "/hankou-1988/",
+    "image": "/portal-assets/hankou-1988.svg",
+    "action": "上街去",
+    "source": "projects/hankou-1988"
   }
 ]

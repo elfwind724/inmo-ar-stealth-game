@@ -75,7 +75,11 @@ test('project filters and search keep the project navigation usable', async () =
   const search = document.querySelector('#project-search');
   search.value = 'ＩＮＭＯ';
   search.dispatchEvent(new window.Event('input', { bubbles: true }));
-  assert.deepEqual(visible().map((node) => node.dataset.projectId), ['inmo']);
+  // Both existing INMO cards are matches when the query is normalized.
+  assert.deepEqual(visible().map((node) => node.dataset.projectId), ['inmo', 'downloads']);
+  search.value = '汉口';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.deepEqual(visible().map((node) => node.dataset.projectId), ['hankou-1988']);
   search.value = '不存在的项目名称';
   search.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.equal(document.querySelector('#empty-state').hidden, false);
@@ -83,4 +87,24 @@ test('project filters and search keep the project navigation usable', async () =
   assert.equal(visible().length, projects.length);
   assert.equal(document.querySelector('#empty-state').hidden, true);
   window.close();
+});
+
+test('the Hankou page keeps nested modules, games and sound local to its route', async () => {
+  const projectPath = '/hankou-1988/';
+  const root = path.join(output, 'hankou-1988');
+  const document = new JSDOM(await fs.readFile(path.join(root, 'index.html'), 'utf8')).window.document;
+  for (const id of ['courtyardTour', 'marbleCanvas', 'viewpoint', 'winterTour']) {
+    assert.ok(document.getElementById(id), `Missing gameplay control: ${id}`);
+  }
+  const files = await fs.readdir(root, { recursive: true });
+  for (const file of files.filter((name) => name.endsWith('.js') && !name.startsWith('vendor/'))) {
+    const source = await fs.readFile(path.join(root, file), 'utf8');
+    for (const match of source.matchAll(/(?:\bfrom\s*|new Audio\(\s*)['"](\.\/[^'"]+)['"]/g)) {
+      if (!match[1].endsWith('/')) await assertPublishedReference(match[1], projectPath + file);
+    }
+  }
+  await assertPublishedReference('./audio/hankou-theme.mp3', projectPath);
+  const voice = JSON.parse(await fs.readFile(path.join(root, 'audio/index.json'), 'utf8'));
+  assert.equal(voice.length, 8);
+  for (const slug of voice) await assertPublishedReference(`./audio/${slug}.mp3`, projectPath);
 });

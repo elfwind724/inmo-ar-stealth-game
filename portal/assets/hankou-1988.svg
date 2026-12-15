@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="旧画片风格的汉口长江、钢桁桥和玻璃弹珠">
+ <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#182a2b"/><stop offset="1" stop-color="#69766c"/></linearGradient>
+  <linearGradient id="river" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#777f71"/><stop offset="1" stop-color="#233e3b"/></linearGradient>
+  <radialGradient id="green" cx=".29" cy=".25" r=".77"><stop stop-color="#eee3b4"/><stop offset=".39" stop-color="#8baf87"/><stop offset=".74" stop-color="#52745c"/><stop offset="1" stop-color="#202b26"/></radialGradient>
+  <radialGradient id="amber" cx=".29" cy=".25" r=".77"><stop stop-color="#fff0bd"/><stop offset=".37" stop-color="#dfac6b"/><stop offset=".77" stop-color="#a96445"/><stop offset="1" stop-color="#372620"/></radialGradient>
+  <pattern id="waves" width="105" height="37" patternUnits="userSpaceOnUse"><path d="M0 11h60m3 17h43M14 32h18" stroke="#d3d2a0" stroke-opacity=".24" stroke-width="2"/></pattern>
+  <pattern id="cross" width="74" height="57" patternUnits="userSpaceOnUse"><path d="M0 4 74 53 M0 53 74 4 M0 4v49" fill="none" stroke="#3a4239" stroke-width="5"/></pattern>
+  <clipPath id="bridge"><path d="m298 254 902-99v68l-902 88z"/></clipPath>
+  <clipPath id="marble1"><circle cx="925" cy="541" r="57"/></clipPath>
+  <clipPath id="marble2"><circle cx="1053" cy="485" r="40"/></clipPath>
+ </defs>
+ <rect width="1200" height="700" fill="url(#sky)"/>
+ <circle cx="951" cy="197" r="99" fill="#b8ab7e" opacity=".42"/>
+ <path d="M0 326 94 287l53 14 115-29 99 11 110-46 84 32 88-19 112 23 156-54 98 24 91-29 100 21v162H0z" fill="#859184" opacity=".48"/>
+ <path d="M0 370q196-22 391-13 281 11 503-11 178-15 306 0v354H0z" fill="url(#river)"/>
+ <rect y="354" width="1200" height="346" fill="url(#waves)"/>
+ <path d="M530 276h38l-3 198-45 6zm171-13h43v176l-47 4zm184-24h49l2 160-53 7zm198-28h50v154l-55 7z" fill="#72766a" stroke="#9b967f" stroke-width="4"/>
+ <path d="m298 254 902-99v68l-902 88z" fill="#8a8c77"/>
+ <rect x="292" y="146" width="908" height="201" fill="url(#cross)" clip-path="url(#bridge)"/>
+ <path d="m298 254 902-99m-902 156 902-88" stroke="#40463a" stroke-width="12"/>
+ <path d="m752 445 69 27 119-12 29-31-51 3-22-22-53 7-10 18z" fill="#33413a"/>
+ <path d="m0 434 209-43L585 700H0z" fill="#564a3d"/>
+ <path d="m0 449 211-49 287 228M0 478l215-58 345 280" fill="none" stroke="#c2a77c" stroke-opacity=".45" stroke-width="2"/>
+ <path d="m0 225 172-32 63 17 28 205-263 39z" fill="#a17855"/>
+ <path d="m0 219 176-34 65 22 8 16-73-17-176 35z" fill="#444e41"/>
+ <path d="m18 343 57-9v97l-57 9zm79-14 47-8v98l-47 9zm68-14 48-11v101l-48 9z" fill="#3b4c41" stroke="#d8b484" stroke-width="5"/>
+ <path d="m0 270 219-40 7 22-226 42z" fill="#515b44"/>
+ <path d="M651 645q218-107 489-187" stroke="#ead7a2" stroke-opacity=".42" stroke-dasharray="5 12" stroke-width="3" fill="none"/>
+ <ellipse cx="941" cy="578" rx="64" ry="18" fill="#162925" opacity=".65"/>
+ <circle cx="925" cy="541" r="57" fill="url(#green)" stroke="#bac29a" stroke-width="1"/>
+ <path d="M857 506q56 81 103 43t48 18" clip-path="url(#marble1)" stroke="#f3ddb0" stroke-width="7" fill="none" opacity=".84"/>
+ <ellipse cx="1072" cy="511" rx="48" ry="12" fill="#162925" opacity=".61"/><circle cx="1053" cy="485" r="40" fill="url(#amber)" stroke="#d6ad80"/>
+ <path d="M1017 469q49 10 53 36t32-2" clip-path="url(#marble2)" stroke="#ffe6b4" stroke-width="5" fill="none" opacity=".81"/>
+ <rect x="22" y="22" width="1156" height="656" fill="none" stroke="#ecd8a3" stroke-width="2" opacity=".65"/>
+ <path d="M42 145V48h105M1157 554v96h-105" fill="none" stroke="#ecd8a3" stroke-width="2" opacity=".65"/>
+ <g fill="#f2dfad">
+ <text x="64" y="100" font-size="27" font-family="Georgia,serif" letter-spacing="6">HANKOU</text>
+ <text x="62" y="170" font-size="68" font-family="Georgia,serif" font-weight="bold" letter-spacing="7">1988</text>
+ </g>
+</svg>
