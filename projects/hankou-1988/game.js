@@ -15,6 +15,9 @@ import {createAlley7,alleySpot} from './alley7.js';
 import {createRepair7,REPAIR_SPOT} from './repair7.js';
 import {createLife7,createJianziCorner,lifeSpot} from './life7.js';
 import {installUI8} from './ui8.js';
+import {createSaveSlots11} from './saves11.js';
+import {installStreetZoom} from './zoom11.js';
+import {createBikeSpeed11} from './bikespeed11.js';
 import {updateStoryArt9} from './storyart9.js';
 import {createStreetDialog9} from './streetdialog9.js';
 import {installGroundCollision9,installStreetSigns9,unstickGround9} from './groundcollision9.js';
@@ -38,22 +41,23 @@ const extras=[
  {id:'vendor2',name:'冰棒车',char:'冰棒小贩',x:-6,z:44,line:'绿豆冰棒，冰棒啊！'},
  {id:'vendor3',name:'磨剪子',char:'磨刀师傅',x:40,z:43,line:'磨剪子咧，戗菜刀！'}
 ];
-const rpg=createRPG88(), demoRpg=createRPG88({storage:null});
+const slots11=createSaveSlots11(),gameStore11=slots11.storage;
+const rpg=createRPG88({storage:gameStore11}), demoRpg=createRPG88({storage:null});
 const storyKey='hankou1988-chapter-v1',sideKey='hankou1988-bottles-v1';
 let sideStage=0;
-try{sideStage=clamp(Number(localStorage.getItem(sideKey))||0,0,3)|0;}catch{}
+try{sideStage=clamp(Number(gameStore11?.getItem(sideKey))||0,0,3)|0;}catch{}
 const carried88=rpg.view().bottle;
 if(carried88==='held')sideStage=2;
 if(carried88==='done')sideStage=3;
 if(carried88==='none'&&sideStage>=2){rpg.pickupBottle?.();if(sideStage===3)rpg.returnBottle?.();}
-const setSide=n=>{sideStage=n;try{localStorage.setItem(sideKey,String(n));}catch{}};
+const setSide=n=>{sideStage=n;try{gameStore11?.setItem(sideKey,String(n));}catch{}};
 const start={x:-72,z:24,yaw:Math.PI*.24}, KEY='hankou1988-world-v7';
 const LEGACY_KEY='hankou1988-save-v1';
-let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(LEGACY_KEY)||'{}')||{}}catch{}
+let saved={};try{saved=JSON.parse(gameStore11?.getItem(KEY)||gameStore11?.getItem(LEGACY_KEY)||'{}')||{}}catch{}
 const WEATHER_MODES=['auto','rain','dusk','clear','snow'];
 const S={weatherMode:WEATHER_MODES.includes(saved.weatherMode)?saved.weatherMode:'auto',outside:0,x:Number.isFinite(saved.x)?clamp(saved.x,-94,70):start.x,z:Number.isFinite(saved.z)?clamp(saved.z,-84,84):start.z,yaw:Number.isFinite(saved.yaw)?saved.yaw:start.yaw,step:clamp(Number(saved.step)||0,0,5)|0,seen:new Set(Array.isArray(saved.seen)?saved.seen.filter(id=>extras.some(o=>o.id===id)):[]),ride:false,started:false,muted:saved.muted===true,musicOff:saved.musicOff===true,t:0,sunset:0,dialogue:null,clip:null,near:null};
 let storyStep=0;
-try{storyStep=clamp(Number(localStorage.getItem(storyKey))||0,0,CHAPTER.length)|0;}catch{}
+try{storyStep=clamp(Number(gameStore11?.getItem(storyKey))||0,0,CHAPTER.length)|0;}catch{}
 S.step=storyStep;
 const people88=[
  {id:'mum',name:'跟妈妈说说话',x:-69.1,z:23.75,after:1,lines:['妈妈｜修录音机的事，你从小就比我有耐心。你跟你爸啊，要是也能这样慢慢修就好了。','小满｜那总要有个人先递扳手。']},
@@ -161,10 +165,11 @@ const ferry=createFerry88({W,S,camera,rpg,horn,actor,shadow,
  onExit(){heading=S.yaw;first=true;clear();$('hud').hidden=false;save();},notify:toast88});
 
 const touchInput=window.matchMedia?.('(pointer: coarse)');
+let zoom11=null,bikeSpeed11=null,zoomBoom11=1;
 const controls={keys:new Set(),joyX:0,joyY:0,joyID:null,lookID:null,lastLook:0,lastLookY:0};
 const map=$('map'),mapCtx=map.getContext('2d'); let camPitch=3.2, heading=S.yaw, footPhase=0,riderPhase=0, oldTime=0,mapClock=0,saveClock=0,captionClock=0, first=true, soundMsg='';
 const cameraMode=createViewpoint({camera,actor,body,button:$('viewpoint')});
-function toggleView(){if(!S.started||menuOpen())return;cameraMode.toggle();first=true;}
+function toggleView(){if(!S.started||menuOpen())return;zoom11?.cancel();cameraMode.toggle();first=true;}
 $('viewpoint').onclick=toggleView;
 const weatherButton=$('weather');
 function weatherLabel(w){
@@ -250,17 +255,17 @@ function playChapter88(trigger){
  const i=S.step,o=CHAPTER[i];if(!o||winterTour)return;
  story88({title:o.title,lines:chapterLines(i,S.seen.size,marbleRecord.played>0),main:true,trigger,done(){
    S.step=i+1;storyStep=S.step;
-   try{localStorage.setItem(storyKey,String(S.step));}catch{}
+   try{gameStore11?.setItem(storyKey,String(S.step));}catch{}
    rpg.event('chapter',o.id);
    if(i===3)horn();if(i===4)bell();
    toast88(S.step===CHAPTER.length?'第一章完 · 你仍可以在街上逛、见街坊。':'手记已更新');save();hud();
  }});
 }
 function talk88(o){
- let already=false;try{already=o.id==='agent'&&localStorage.getItem('hankou88-letter')==='1';}catch{}
+ let already=false;try{already=o.id==='agent'&&gameStore11?.getItem('hankou88-letter')==='1';}catch{}
  story88({title:o.name,lines:already?['码头拐子｜带子在路上了。江走他的，我走我的，迟早送到。']:o.lines,trigger:$('interact'),done(){
   rpg.event('talk',o.id);
-  if(o.id==='agent'&&!already){try{localStorage.setItem('hankou88-letter','1');}catch{}rpg.event('side','letter');toast88('支线完成 · B 面回信');}
+  if(o.id==='agent'&&!already){try{gameStore11?.setItem('hankou88-letter','1');}catch{}rpg.event('side','letter');toast88('支线完成 · B 面回信');}
  }});
 }
 function useSide88(o){
@@ -335,12 +340,12 @@ function bell(){tone(1100,.22,.039,690,'triangle');tone(1785,.20,.018,1420,'sine
 let marbleRecord={played:0,wins:0};
 const marbleKey='hankou1988-marbles-v1';
 try{
- const raw=JSON.parse(localStorage.getItem(marbleKey)||'null');
+ const raw=JSON.parse(gameStore11?.getItem(marbleKey)||'null');
  if(raw&&Number.isInteger(raw.played)&&raw.played>=0&&Number.isInteger(raw.wins)&&raw.wins>=0&&raw.wins<=raw.played)marbleRecord={played:raw.played,wins:raw.wins};
 }catch{}
 const marbles=createMarbles({readRecord:()=>marbleRecord,complete(winner){
  marbleRecord={played:marbleRecord.played+1,wins:marbleRecord.wins+(winner===0?1:0)};
- try{localStorage.setItem(marbleKey,JSON.stringify(marbleRecord));}catch{}
+ try{gameStore11?.setItem(marbleKey,JSON.stringify(marbleRecord));}catch{}
  if(streetMode8())report8('marbles',{won:winner===0});
 },onOpen(){clear();safeAudio();stopSpeech();duckUntil=0;bgmVolume();atmoVolume();},
  onClose(){clear();bgmVolume();atmoVolume();},
@@ -372,7 +377,7 @@ function announce(o){
  $('caption').hidden=false; $('replay').hidden=false;
  streetDialog9.say(o);speak(o);
 }
-function save(){if(!actualSave8()||city.onboard||ferry.active)return;try{localStorage.setItem(KEY,JSON.stringify({x:S.x,z:S.z,yaw:S.yaw,step:S.step,seen:[...S.seen],muted:S.muted,musicOff:S.musicOff,weatherMode:S.weatherMode}));}catch{}}
+function save(){if(!actualSave8()||city.onboard||ferry.active)return;try{gameStore11?.setItem(KEY,JSON.stringify({x:S.x,z:S.z,yaw:S.yaw,step:S.step,seen:[...S.seen],muted:S.muted,musicOff:S.musicOff,weatherMode:S.weatherMode}));}catch{}}
 function isBlocked(x,z,r,forCamera=false){
  return x < -95+r||x>71-r||z<-86+r||z>86-r||solids.some(o=>(!forCamera||!o.ground9||o.height>=1.25)&&Math.abs(x-o.x)<o.w*.5+r&&Math.abs(z-o.z)<o.d*.5+r);
 }
@@ -497,17 +502,17 @@ function initActivities8(){
  installStreetSigns9(solids,makeActivitySigns8(T,scene,activity8,isBlocked),S);
  guide8=createStreetGuide8(isBlocked,{solids});
  const lifeSpots=Object.fromEntries(activity8.map(a=>[a.key,{...a.spot,name:a.label,place:a.place}]));
- life8=createLife7({onOpen:open8,onClose:close8,onNavigate:routeActivity8,isDemo:()=>!streetMode8(),spots:lifeSpots,tone,muted:()=>S.muted,weather:()=>S.weatherMode,
+ life8=createLife7({onOpen:open8,onClose:close8,onNavigate:routeActivity8,isDemo:()=>!streetMode8(),spots:lifeSpots,tone,storage:gameStore11,muted:()=>S.muted,weather:()=>S.weatherMode,
   onComplete:p=>report8('jianzi',p)});
- race8=createRace7({T,scene,S,rpg,city,isBlocked,clear,notify:toast88,bell,
+ race8=createRace7({T,scene,S,rpg,city,isBlocked,clear,storage:gameStore11,notify:toast88,bell,
   onTeleport(){heading=S.yaw;first=true;parked.visible=!S.ride;},
   onComplete(id,o){if(streetMode8())life8.record('race',{...o,score:o.time,won:o.rank===1});}});
- buddy8=createRide7({T,scene,S,rpg,solids,toast:toast88,clear,tone,firstPerson:()=>cameraMode.active,
+ buddy8=createRide7({T,scene,S,rpg,solids,toast:toast88,clear,tone,storage:gameStore11,firstPerson:()=>cameraMode.active,
   mount(){if(!S.ride){S.ride=true;unstickGround9(solids,S,.58);parked.visible=false;bell();}},
   canStart:()=>streetMode8()&&!race8.active&&!city.onboard&&!ferry.active,
   onComplete(o){if(streetMode8())life8.record('ride',{...o,score:o.distance,won:true});}});
- alley8=createAlley7({T,scene,onOpen:open8,onClose:close8,sound:(...a)=>tone(...a),complete:p=>report8('cards',p,'alley')});
- repair8=createRepair7({onOpen:open8,onClose:close8,getAudio:()=>S.muted?null:sound,
+ alley8=createAlley7({T,scene,storage:gameStore11,onOpen:open8,onClose:close8,sound:(...a)=>tone(...a),complete:p=>report8('cards',p,'alley')});
+ repair8=createRepair7({storage:gameStore11,onOpen:open8,onClose:close8,getAudio:()=>S.muted?null:sound,
   complete:p=>{report8('repair',p);if(p.won&&p.first)rpg.event('side','repair-'+p.id);}});
  tape8=createTape8({onOpen:open8,onClose:close8,muted:()=>S.muted,onComplete:p=>report8('tape',p)});
  snow8=createSnowfight8({T,scene,S,camera,canvas:canv,avatar:actor,avatarBody:body,isBlocked,buildHuman,attachWinterCoat,tone,
@@ -565,10 +570,18 @@ function tick(ms){
  actor.visible=!city.onboard&&!ferry.active;shadow.visible=actor.visible;actor.position.set(S.x,0,S.z);actor.rotation.y=-heading;bike.visible=S.ride;
  shadow.position.set(S.x,.022,S.z);shadow.scale.set(S.ride?1.5:1,S.ride?1.45:1,1);
  if(!S.started)S.yaw=start.yaw+Math.sin(S.t*.28)*.10;
+ const specialCamera11=!!(city.onboard||ferry.active||snow8?.active);
+ const wantedFov11=specialCamera11?64:cameraMode.active?(zoom11?.fov??74):64;
+ if(Math.abs(camera.fov-wantedFov11)>.04){
+   camera.fov+= (wantedFov11-camera.fov)*(1-Math.exp(-dt*13));
+   if(Math.abs(camera.fov-wantedFov11)<.10)camera.fov=wantedFov11;
+   camera.updateProjectionMatrix();
+ }
+ zoomBoom11+=((zoom11?.scale??1)-zoomBoom11)*(1-Math.exp(-dt*11));
  if(!snow8?.active&&!cameraMode.update(S)){
- const behind=S.ride?8.3:6.1;
+ const behind=(S.ride?8.3:6.1)*zoomBoom11;
  aim.set(S.x+Math.sin(S.yaw)*2,1.45,S.z-Math.cos(S.yaw)*2);
- wanted.set(S.x-Math.sin(S.yaw)*behind,camPitch+(S.ride?.33:0),S.z+Math.cos(S.yaw)*behind);
+ wanted.set(S.x-Math.sin(S.yaw)*behind,clamp(camPitch+(S.ride?.33:0)+(zoomBoom11-1)*.86,1.32,7.8),S.z+Math.cos(S.yaw)*behind);
  limitChase9(wanted);
  if(first){first=false;pos.copy(wanted);}else pos.lerp(wanted,1-Math.exp(-dt*13));
  limitChase9(pos);
@@ -592,9 +605,10 @@ function tick(ms){
  snow8?.update(dt);sky.position.copy(camera.position);
  if(S.started){if(play&&!winterTour&&!demoBus&&(ledgerClock88+=dt)>.65){ledgerClock88=0;journal.refresh();}mapClock+=dt;if(mapClock>.12){mapClock=0;hud();drawMap();bgmVolume();atmoVolume();weatherLabel(w);}}
  streetDialog9.update(S.t,dt,S,w,streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active);
+ bikeSpeed11?.update(dt,{heading,weather:w,active:play&&S.ride&&!race8?.locked&&!city.onboard&&!ferry.active&&!snow8?.active,firstPerson:cameraMode.active,sprint:(race8?.speed??1)>1});
  render.render(scene,camera);if(!S.started)titleFrame88=true;
 }
-function clear(){controls.keys.clear();controls.joyID=null;controls.lookID=null;controls.joyX=0;controls.joyY=0;$('knob').style.transform='';}
+function clear(){zoom11?.cancel();bikeSpeed11?.setVisible?.(false);controls.keys.clear();controls.joyID=null;controls.lookID=null;controls.joyX=0;controls.joyY=0;$('knob').style.transform='';}
 const action=e=>{
  if(snow8?.active){if(/^Key[WASD]$/.test(e.code)){e.preventDefault();controls.keys.add(e.code);}return;}
  if(!S.started||menuOpen()||e.altKey||e.ctrlKey||e.metaKey||/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.code==='Space')return;
@@ -606,6 +620,7 @@ const action=e=>{
  if(e.code==='KeyB'){e.preventDefault();toggleMusic();}
  if(e.code==='KeyG'){e.preventDefault();cycleWeather();}
  if(e.code==='KeyV'){e.preventDefault();toggleView();}
+ if(e.code==='Digit0'){e.preventDefault();zoom11?.reset();toast88('镜头距离已恢复');}
  if(e.code==='KeyJ'&&streetMode8()&&!race8?.active&&!buddy8?.active){e.preventDefault();journal.open('player');}
  if(e.code==='KeyL'&&streetMode8()&&!race8?.active&&!buddy8?.active){e.preventDefault();life8.openBook();}
  if(e.code==='KeyR')speak(S.dialogue||spots[0]);
@@ -618,11 +633,15 @@ joy.addEventListener('pointerdown',e=>{if(!S.started||(menuOpen()&&!snow8?.activ
 joy.addEventListener('pointermove',e=>{if(controls.joyID===e.pointerId)point(e);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(type,e=>{if(controls.joyID===e.pointerId){controls.joyID=null;controls.joyX=controls.joyY=0;$('knob').style.transform='';}});
 const canv=render.domElement;
+zoom11=installStreetZoom({canvas:canv,enabled:()=>S.started&&!menuOpen()&&!city.onboard&&!ferry.active&&!snow8?.active&&!race8?.locked,controls,firstPerson:()=>cameraMode.active});
+bikeSpeed11=createBikeSpeed11({T,scene,S,camera});
 canv.addEventListener('pointerdown',e=>{
+ if(!zoom11.allowsLook(e.pointerId))return;
  if(!S.started||controls.lookID!==null||menuOpen()||e.button>0)return;
  controls.lookID=e.pointerId;controls.lastLook=e.clientX;controls.lastLookY=e.clientY;canv.setPointerCapture(e.pointerId);
 });
 canv.addEventListener('pointermove',e=>{
+ if(!zoom11.allowsLook(e.pointerId))return;
  if(controls.lookID!==e.pointerId)return;
  // Yaw is clockwise on the ground: a rightward drag must look right.
  const dx=e.clientX-controls.lastLook,dy=e.clientY-controls.lastLookY;
@@ -649,6 +668,31 @@ function startMain8(browse=false){
  if(browse)life8.openBook($('activityBook8'));
 }
 $('start').onclick=()=>startMain8();
+let changingSave11=false;
+function changeSave11(action,id){
+ if(changingSave11)return;
+ changingSave11=true;
+ const r=action==='new'?slots11.create():slots11.select(id);
+ const info=$('saveNotice11'),titleInfo=$('titleNotice11');
+ if(!r.ok){changingSave11=false;info.textContent=r.message;titleInfo.textContent=r.message;return;}
+ const url=new URL(location.href);
+ if(action==='new')url.searchParams.set('start-new','1');else url.searchParams.delete('start-new');
+ if(url.href===location.href)location.reload();else location.assign(url.href);
+}
+function openSaves11(){
+ const p=$('saveMenu11'),list=$('saveList11');list.replaceChildren();
+ for(const {id,label,step,active} of slots11.list()){
+  const b=document.createElement('button');b.type='button';b.setAttribute('aria-current',String(active));
+  b.textContent=label+' · '+(step>=CHAPTER.length?'第一章已完':step?'第 '+(step+1)+' 幕':'尚未开始')+(active?' · 当前':'');
+  b.onclick=()=>{if(active){p.close();return;}changeSave11('select',id);};
+  list.append(b);
+ }
+ $('saveNotice11').textContent='切换不会覆盖或删除任何一份存档。';
+ if(!p.open)p.showModal();
+}
+$('newGame11').onclick=()=>changeSave11('new');
+$('chooseSave11').onclick=openSaves11;
+$('closeSave11').onclick=()=>$('saveMenu11').close();
 $('activityStart8').onclick=()=>startMain8(true);
 $('replayOpening9').onclick=()=>{
  const title=$('title'),trigger=$('replayOpening9'),last=S.dialogue;
@@ -699,7 +743,7 @@ $('reset').onclick=()=>{
  if(winterTour||demoBus){location.reload();return;}
  const btn=$('reset');
  if(btn.dataset.confirm!=='1'){btn.dataset.confirm='1';btn.textContent='确认重新开始';setTimeout(()=>{delete btn.dataset.confirm;btn.textContent='重开第一章';},3500);return;}
- Object.assign(S,start,{ride:false,step:0,dialogue:null,near:null,seen:new Set(),sunset:0,outside:0});storyStep=0;try{localStorage.setItem(storyKey,'0');}catch{}heading=S.yaw;first=true;parked.visible=true;parked.position.set(-73,.03,22);parked.rotation.y=-Math.PI/6;
+ Object.assign(S,start,{ride:false,step:0,dialogue:null,near:null,seen:new Set(),sunset:0,outside:0});storyStep=0;try{gameStore11?.setItem(storyKey,'0');}catch{}heading=S.yaw;first=true;parked.visible=true;parked.position.set(-73,.03,22);parked.rotation.y=-Math.PI/6;
  delete btn.dataset.confirm;btn.textContent='重开第一章';$('panel').close();playChapter88(null);save();
 };
 const notes=[
@@ -732,8 +776,18 @@ canv.tabIndex=-1;
 canv.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();$('caption').hidden=false;$('caption').textContent='图形暂时中断，恢复后可以继续。';});
 initActivities8();
 installUI8();
+$('newGame11').disabled=false;$('chooseSave11').disabled=false;
 $('activityStart8').disabled=false;$('snowTour8').disabled=false;$('replayOpening9').disabled=false;
-$('startLabel').textContent=S.step?'继续故事':'第一章 · 上街';
+$('startLabel').textContent=S.step?'继续游戏':'第一章 · 上街';
 $('start').disabled=false;$('winterTour').disabled=false;$('courtyardTour').disabled=false;$('busTour88').disabled=false;
 $('start').setAttribute('aria-busy','false');
+if(typeof location!=='undefined'){
+ const u=new URL(location.href);
+ if(u.searchParams.get('start-new')==='1'&&slots11.current!=='original'){
+  u.searchParams.delete('start-new');history.replaceState(null,'',u);
+  const soundAfterGesture=()=>{safeAudio();ensureMusic();ensureAtmo();};
+  document.addEventListener('pointerdown',soundAfterGesture,{once:true});
+  startMain8();
+ }
+}
 requestAnimationFrame(tick);

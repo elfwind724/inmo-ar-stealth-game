@@ -24,6 +24,8 @@
 <link rel="stylesheet" href="./ui8.css">
 <link rel="stylesheet" href="./storyart9.css">
 <link rel="stylesheet" href="./streetdialog9.css">
+<link rel="stylesheet" href="./bikespeed11.css">
+<link rel="stylesheet" href="./saves11.css">
 </head>
 <body>
 <main id="view" aria-label="老汉口三维街景，拖动转动视角"></main>
@@ -42,6 +44,8 @@
         <circle cx="32" cy="29" r="2.4"/>
       </svg>
     </button>
+    <div class="saveActions11"><button id="newGame11" type="button" disabled>开始新游戏</button><button id="chooseSave11" type="button" disabled>选择存档</button></div>
+    <p id="titleNotice11" role="status"></p>
     <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button><button id="busTour88" type="button" disabled>台北一村 · 试坐公汽</button><button id="snowTour8" type="button" disabled>汉正街 · 试打雪仗</button></div>
     <div class="extraStart9"><button id="activityStart8" type="button" disabled>街坊活动簿</button><button id="replayOpening9" type="button" disabled>回看第一幕</button></div>
     <div class="firsttip"><span class="desktop">按住方向键移动，拖动画面转身</span><span class="mobile">左手移动，右手拖动画面转身</span></div>
@@ -80,8 +84,8 @@
   <div class="pages">
     <div class="controls">
       <h3>怎么逛</h3>
-      <p class="desktop">WASD 或方向键移动，按住 Shift 快跑，拖动画面转身。E 交谈，F 骑车或下车，R 重听，M 切换对白声音，B 切换背景音乐，G 切换天气，V 切换第一／第三人称，J 打开随身册，L 打开街坊活动簿。雪仗用 WASD 移动，拖动或方向键瞄准，空格蓄力、C 切换蹲下。</p>
-      <p class="mobile">左手拖动摇杆，右手划动街景转身。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。雪仗仍用左边摇杆移动，右手拖动瞄准，长按投球。</p>
+      <p class="desktop">WASD 或方向键移动，按住 Shift 快跑，拖动画面转身，滚轮调镜头远近，0 恢复默认。E 交谈，F 骑车或下车，R 重听，M 切换对白声音，B 切换背景音乐，G 切换天气，V 切换第一／第三人称，J 打开随身册，L 打开街坊活动簿。雪仗用 WASD 移动，拖动或方向键瞄准，空格蓄力、C 切换蹲下。</p>
+      <p class="mobile">左手拖动摇杆，右手划动街景转身，双指捏合拉远、张开拉近。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。雪仗仍用左边摇杆移动，右手拖动瞄准，长按投球。</p>
     </div>
     <div id="history"></div>
     <a class="hub-journal-back" href="/">返回项目集首页</a>
@@ -119,6 +123,11 @@
  <div class="speech88"><small class="noodleRound88"></small><strong class="noodleGuest88"></strong><p class="noodleWords88"></p></div>
  <div class="toppings88" aria-label="添加配料"></div><p class="noodleResult88" role="status"></p>
  <footer><button class="noodleExit88" type="button">回街上</button><button class="serve88" type="button">把面端过去</button></footer>
+</dialog>
+<dialog id="saveMenu11" aria-labelledby="saveTitle11">
+ <header><h2 id="saveTitle11">选择存档</h2><button id="closeSave11" type="button">返回菜单</button></header>
+ <p id="saveNotice11" role="status"></p>
+ <div id="saveList11"></div>
 </dialog>
 <script type="module" src="./game.js"></script>
 </body>

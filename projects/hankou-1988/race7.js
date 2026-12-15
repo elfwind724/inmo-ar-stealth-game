@@ -72,10 +72,11 @@ const stamp=seconds=>{
  return Math.floor(n/6000)+':'+pad(Math.floor(n/100)%60)+'.'+pad(n%100);
 };
 
-function loadRecords(){
+function raceStore11(){try{return globalThis.localStorage||null;}catch{return null;}}
+function loadRecords(storage){
  const records={};
  try{
-   const raw=JSON.parse(localStorage.getItem(recordKey)||'{}');
+   const raw=JSON.parse(storage?.getItem(recordKey)||'{}');
    for(const [id,mode] of Object.entries(modes)){
      const r=raw?.[id];
      if(Number.isFinite(r?.time)&&r.time>0&&r.time<=mode.limit&&Array.isArray(r.splits)
@@ -235,8 +236,8 @@ function button(cls,label,fn){
 }
 function say(node,text){if(node.textContent!==text)node.textContent=text;}
 
-export function createRace7({T,scene,S,rpg,city,isBlocked,clear,notify,bell,onTeleport,onComplete}){
- const views=makeViews(T,scene),records=loadRecords();
+export function createRace7({T,scene,S,rpg,city,isBlocked,clear,notify,bell,onTeleport,onComplete,storage=raceStore11()}){
+ const views=makeViews(T,scene),records=loadRecords(storage);
  const modal=el('dialog','r7-sheet'),hud=el('section','r7-hud');
  modal.setAttribute('aria-labelledby','r7-heading');hud.setAttribute('aria-label','自行车赛况');
  hud.hidden=true;document.body.append(hud,modal);
@@ -340,7 +341,7 @@ export function createRace7({T,scene,S,rpg,city,isBlocked,clear,notify,bell,onTe
    const best=records[r.mode]?.time,newBest=complete&&(!best||best>r.elapsed);
    if(newBest){
      records[r.mode]={time:r.elapsed,splits:r.splits.slice()};
-     try{localStorage.setItem(recordKey,JSON.stringify(records));stored=true;}catch{stored=false;}
+     try{storage.setItem(recordKey,JSON.stringify(records));stored=true;}catch{stored=false;}
    }
    let gains='';
    if(complete){

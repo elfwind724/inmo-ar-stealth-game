@@ -277,10 +277,11 @@ function markup(){
 }
 
 
-export function createAlley7({T,scene,onOpen=noOp,onClose=noOp,complete=noOp,sound=noOp,clock=()=>performance.now()}={}){
+function alleyStore11(){try{return globalThis.localStorage||null;}catch{return null;}}
+export function createAlley7({T,scene,onOpen=noOp,onClose=noOp,complete=noOp,sound=noOp,clock=()=>performance.now(),storage=alleyStore11()}={}){
  const corner=T&&scene?makeCorner(T,scene):null;
  let record=cleanAlleyRecord(null),volatile=false;
- try{record=cleanAlleyRecord(JSON.parse(localStorage.getItem(ALLEY_KEY)||'null'));}catch{}
+ try{record=cleanAlleyRecord(JSON.parse(storage?.getItem(ALLEY_KEY)||'null'));}catch{}
  let panel=null,focus=null,active=false,album=false,completed=false,armed=false,frame=0;
  let match,turn,aim=null,charge=null,land=null,award=null,selected=record.owned.at(-1)??0;
  const el={};
@@ -457,7 +458,7 @@ export function createAlley7({T,scene,onOpen=noOp,onClose=noOp,complete=noOp,sou
    award=settleAlleyMatch(record,match);
    record=award.record;
    if(award.newCards.length)selected=award.newCards.at(-1);
-   try{localStorage.setItem(ALLEY_KEY,JSON.stringify(record));volatile=false;}catch{volatile=true;}
+   try{storage.setItem(ALLEY_KEY,JSON.stringify(record));volatile=false;}catch{volatile=true;}
    complete(award.report);
   }
  }

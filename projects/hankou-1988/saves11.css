@@ -1,0 +1,15 @@
+#title .saveActions11{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#title .saveActions11 button{font:800 .96rem/1.2 var(--song);letter-spacing:.06em;min-height:38px;padding:5px 12px;border:1px solid #ffe3a7;background:#1a3b36;color:#ffe4b4}
+#title .saveActions11 #newGame11{background:#ebd198;color:#19372e;border-color:#fff1c9;box-shadow:2px 2px 0 #173f36}
+#title .saveActions11 button:is(:hover,:focus-visible){background:#ffe9b9;color:#602c20}
+#titleNotice11{color:#fff0c9;font-size:.88rem;text-shadow:0 1px 3px #102020;margin:0}
+#saveMenu11{width:min(465px,calc(100vw - 24px));max-height:calc(100dvh - 22px);overflow:auto;background:#f0dfb8;color:#193c32;padding:0;border:6px double #be894a;touch-action:pan-y;overscroll-behavior:contain}
+#saveMenu11::backdrop{background:#0a2423b8}
+#saveMenu11 header{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#183e37;color:#ffebba;padding:11px 16px}
+#saveMenu11 h2{font-size:1.35rem}#saveMenu11 p{margin:10px 14px;font-size:.96rem;line-height:1.5}
+#saveList11{display:grid;gap:6px;padding:0 14px 12px}
+#saveList11 button,#closeSave11{background:#295949;color:#fff1c4;border:1px solid #ffffc775;white-space:normal;min-height:43px;padding:6px 11px;text-align:left}
+#saveList11 button[aria-current=true]{background:#9c3926}
+#saveList11 button:is(:hover,:focus-visible),#closeSave11:is(:hover,:focus-visible){background:#a43c27}
+html:has(#saveMenu11[open]),body:has(#saveMenu11[open]){touch-action:pan-y}
+@media (orientation:landscape) and (max-height:520px){#title .saveActions11 button{min-height:31px;padding:4px 8px;font-size:.82rem}}

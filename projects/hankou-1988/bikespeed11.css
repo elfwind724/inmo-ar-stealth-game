@@ -1,0 +1,37 @@
+/* A brass-rimmed, painted half dial clipped under the existing street map. */
+.bike11-meter {
+ --b11-needle:#ff9a63;--b11-glass:#103633;
+ margin:5px 0 0 auto;width:min(100%,132px);height:45px;position:relative;
+ pointer-events:none;display:flex;align-items:center;justify-content:center;gap:5px;
+ border:1px solid #e7c995;border-radius:5px;background:linear-gradient(125deg,#fff7da15,transparent 56%),var(--b11-glass);
+ color:#fff1bf;box-shadow:inset 0 0 0 2px #062825,0 2px 3px #14211c55;
+ font-family:var(--u8-digit,ui-monospace,Consolas,monospace);font-variant-numeric:tabular-nums;
+}
+.bike11-meter[hidden],.guide:is([data-mode8=map],[data-mode8=tray]) .bike11-meter,body:has(dialog[open]) .bike11-meter{display:none!important}
+.bike11-meter.bike11-fast{--b11-glass:#852d1d;--b11-needle:#fff9d9;box-shadow:inset 0 0 0 2px #672217,0 0 8px #ffbc5e77}
+.bike11-dial{position:relative;display:block;width:48px;height:26px;overflow:hidden;margin-right:1px}
+.bike11-dial::before{
+ content:'';position:absolute;left:0;top:0;width:100%;aspect-ratio:1;border-radius:50%;
+ background:conic-gradient(from -89deg,transparent 0 135deg,#ef734c 135deg 178deg,transparent 178deg),repeating-conic-gradient(from -90deg,#ffda98 0 3deg,transparent 3deg 15deg);
+ -webkit-mask:radial-gradient(circle,transparent 54%,#000 57%);
+ mask:radial-gradient(circle,transparent 54%,#000 57%)
+}
+.bike11-hand{position:absolute;width:2px;background:var(--b11-needle);height:85%;left:calc(50% - 1px);bottom:2px;transform-origin:50% 100%;transform:rotate(-83deg);box-shadow:0 1px 2px #0d281e}
+.bike11-dial::after{content:'';position:absolute;width:6px;height:6px;border-radius:50%;background:#dfad6b;left:calc(50% - 3px);bottom:0}
+.bike11-number{font-size:25px;font-weight:850;letter-spacing:-.035em;line-height:1;text-align:right;min-width:2ch}
+.bike11-unit{font:600 11px/1 system-ui,sans-serif;align-self:center;color:#f3d69e;margin-top:5px}
+.bike11-fast .bike11-number,.bike11-fast .bike11-unit{color:#fff4d4}
+@media(max-width:650px),(max-height:560px) and (orientation:landscape){
+ .bike11-meter{height:37px;gap:4px}
+ .bike11-dial{width:39px;height:21px}
+ .bike11-number{font-size:21px}.bike11-unit{font-size:10px}
+}
+@media (max-height:365px) and (orientation:landscape){
+ .bike11-meter{height:29px;margin-top:3px}
+ .bike11-dial{height:17px;width:31px}
+ .bike11-number{font-size:18px}
+}
+@media (prefers-reduced-motion: reduce){
+ .bike11-dial{display:none!important}
+ .bike11-meter{height:34px;width:84px}
+}
