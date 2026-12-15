@@ -630,3 +630,16 @@
 .at-hud .at-arrival[hidden],.at-hud .at-callout[hidden],.at-hud .at-bull[hidden]{display:none!important}
 .at-haptic-help{display:block;color:#cad9f2;font-size:.77rem;margin-top:.35rem;line-height:1.6;opacity:.84}
 .at-stage,.at-aim-layer,.at-feedback,.at-bull,.at-callout,.at-loot-prompt{z-index:8}
+
+/* Keep the one-shot action above the look/fire touch controls. No decorative
+   layer can intercept it, and short landscape viewports keep a full hitbox. */
+#touch{z-index:10}
+#touch #use{
+  z-index:3;min-width:64px;min-height:56px;width:max(var(--small),64px);
+  border:2px solid #fffbd7;line-height:1.05;font-size:clamp(12px,2.8vmin,15px);
+  font-weight:900
+}
+#touch #use[data-use-kind=buff]{background:#87fbf3;color:#061638}
+#touch #use:disabled{background:#162343be;color:#e3effd;border-color:#9facbc;opacity:.76;pointer-events:none}
+.at-hud[data-clear] #touch #use{width:max(var(--big),78px);height:var(--big)}
+.at-ui[data-mobile] .at-loot-prompt{width:max-content;max-width:min(73vw,275px);text-wrap:wrap}

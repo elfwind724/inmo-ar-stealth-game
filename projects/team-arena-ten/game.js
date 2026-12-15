@@ -117,6 +117,9 @@ function snapshot(extra={}){
     buffs:buff?[{id:buff.id,title:buff.name,remaining:buff.left,duration:buff.duration,color:buff.color}]:[],
     loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
     pickup:s?.pickup?LOADOUTS.find(k=>k.id===s.pickup.kit)?.name:null,
+    pickupId:s?.pickup?.id,
+    buffPickup:s?.buffPickup?{id:s.buffPickup.id,name:s.buffPickup.name}:null,
+    useToast:now<feedbackUntil&&/^(已拾取|已获得) · /.test(lastFeedback)?lastFeedback:'',
     bullseye:now<bullUntil, score:s?.score??0, impact:now<impactUntil?impact:null, arrival:now<arrivalUntil?arrival:null,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
     capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
@@ -237,7 +240,7 @@ function feedback(s){
     if(e.bullseye&&!out){bullUntil=now+760;}
     if(out)bullUntil=0;
     if(p==='pickup'&&LOADOUTS.some(k=>k.id===e.kit)){opts.loadout=save.loadout=e.kit;persist();}
-    const msg=p==='buff'?(e.name+' · '+Math.ceil(e.duration)+' 秒'):p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):p==='down'&&e.bullseye?'对手出局 · 胸牌 ＋'+(e.bonus??35):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':p==='miss'?(e.reason==='screen'?'隔断挡住彩弹':e.reason==='protected'?'打到护具 · 不计分':e.reason==='range'?'距离太远 · 未命中':''):'';
+    const msg=p==='buff'?('已获得 · '+e.name+' '+Math.ceil(e.duration)+' 秒'):p==='pickup'?'已拾取 · '+(LOADOUTS.find(k=>k.id===e.kit)?.name||'彩弹装备'):p==='down'&&e.bullseye?'对手出局 · 胸牌 ＋'+(e.bonus??35):e.bullseye?'胸牌正中 ＋'+(e.bonus??35):p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'对手出局':p==='charge'?'能量补充中':p==='hurt'?'队服被染色':p==='hit'?'命中':p==='miss'?(e.reason==='screen'?'隔断挡住彩弹':e.reason==='protected'?'打到护具 · 不计分':e.reason==='range'?'距离太远 · 未命中':''):'';
     if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:(p==='pickup'||p==='buff')?1700:680);}
     // These data flags only drive CSS game feedback and never intercept input.
     if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;
@@ -263,7 +266,8 @@ function loop(t){
     opts.mobile=isTouch();
     arena.step(dt,moves);
     const s=arena.state;
-    buffs.update(s,save.reducedMotion);
+    buffs.update(s,save.reducedMotion,{mobile:opts.mobile,interact:moves.interact,
+      useTarget:moves.useTarget??(s.events.some(e=>e.type==='pickup')?'gear':null)});
     music.update(s);
     feedback(s);
     cameraPose(s,dt);

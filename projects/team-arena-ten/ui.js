@@ -162,7 +162,7 @@ function touchButton(id,label,ic){
 function hud(){
   return `<div class="at-hud" hidden>
     <div class="at-rim"></div>
-    <div class="at-bull" hidden><span>胸牌正中</span> <b>+35</b></div><div class="at-loot-prompt" hidden></div>
+    <div class="at-bull" hidden><span>胸牌正中</span> <b>+35</b></div><div class="at-loot-prompt" role="status" hidden></div>
     <div class="at-stage">
       <div class="at-floor"><b></b><strong></strong><span>${icon('bot')}<em></em></span></div>
       <div class="at-bars">
@@ -288,7 +288,7 @@ function settingsPage(d){
     <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。<br>
       <b>命中反馈</b>　彩弹打中队服会留下颜色，头顶同步扣盾。护目镜不计分。<br>
       <b>彩弹器</b>　靠近后按 E 或点「拾取」换装。<br>
-      <b>限时加成</b>　走近发光道具自动拾取。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
+      <b>限时加成</b>　走近发光道具自动拾取，也可点「拿增益」或按 E。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
   </div>`;
 }
 function lobby(d){
@@ -488,13 +488,23 @@ export function createUI(root, callbacks={}){
     }
     visible(e.combo,!cleared&&d.combo>1);
     if(!e.combo.hidden)text(e.combo,'×'+Math.floor(d.combo)+' 连标');
-    const pickup=Boolean(d.pickup&&!ready);
-    visible(e.lift,(ready||pickup)&&mobile);
-    if(ready)text(e.name,d.floor===10?'领奖':'上楼');
-    else if(pickup)text(e.name,'拾取');
-    e.lift?.setAttribute('aria-label',pickup?'拾取装备':'电梯');
-    visible(e.loot,pickup);
-    if(pickup)text(e.loot,(mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup);
+    const pickup=Boolean(d.pickup&&!ready), bonus=(!ready&&!pickup)?d.buffPickup:null;
+    const action=ready?'exit':pickup?'gear':bonus?'buff':'';
+    const target=ready?'exit':pickup&&d.pickupId!=null?'gear:'+d.pickupId:bonus?'buff:'+bonus.id:'';
+    const actionText=ready?(d.floor===10?'领奖':'进电梯'):pickup?'拾取':bonus?'拿增益':'靠近电梯';
+    visible(e.lift,mobile&&Boolean(action||cleared));
+    if(e.lift){
+      if(e.lift.dataset.useTarget!==target)e.lift.dataset.useTarget=target;
+      if(e.lift.dataset.useKind!==action)e.lift.dataset.useKind=action;
+      if(e.lift.disabled!==!action)e.lift.disabled=!action;
+      const label=ready?(d.floor===10?'领取奖励':'电梯'):pickup?'拾取装备':bonus?'拾取增益':'靠近电梯方可进入';
+      if(e.lift.getAttribute('aria-label')!==label)e.lift.setAttribute('aria-label',label);
+    }
+    text(e.name,actionText);
+    const lootText=pickup?(mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup:
+      bonus?(mobile?'点「拿增益」，走近也会自动拾取 · ':'按 E 拾取 · ')+bonus.name:d.useToast||'';
+    visible(e.loot,!!lootText);
+    text(e.loot,lootText);
     const kind=impactCue(d);
     const danger=!!d.threat&&!cleared;
     visible(e.warning,danger);
@@ -509,7 +519,7 @@ export function createUI(root, callbacks={}){
       visible(e.arrow,!ready&&Number.isFinite(bearing));
       if(!e.arrow.hidden)value(e.arrow,'transform','rotate('+(Math.round(bearing*180/Math.PI)-90)+'deg)');
       const cue=d.floor===10?'领取奖励':'使用电梯';
-      text(e.navText,ready?(mobile?'点按'+e.name.textContent:'按 E '+cue):cleared?'前往电梯':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
+      text(e.navText,ready?(mobile?'点右下「'+e.name.textContent+'」':'按 E '+cue):cleared?'走到电梯前绿垫':('最后一位'+(Number.isFinite(d.targetDistance)?' '+Math.ceil(d.targetDistance)+' m':'')));
     }
     const opening=d.floor===1&&d.time<12&&!cleared&&!danger&&!msg&&!pickup&&!kind;
     visible(e.hint,opening);

@@ -3,7 +3,7 @@ export function createInput(canvas, root, options = {}) {
   const doc = canvas.ownerDocument || document, win = doc.defaultView || window;
   const host = root.nodeType === 9 ? doc.documentElement : root;
   const el = id => root.querySelector('#' + id);
-  const stick = el('stick'), nub = el('nub'), aim = el('aim');
+  const stick = el('stick'), nub = el('nub'), aim = el('aim'), use = el('use');
   const buttons = ['fire', 'aim', 'reload', 'use', 'pause'].map(el).filter(Boolean);
   const cleanup = [], keys = new Set(), fingers = new Map();
   const touchEdges = new Set(), lastTouch = new WeakMap();
@@ -14,6 +14,7 @@ export function createInput(canvas, root, options = {}) {
   let mx = 0, my = 0, dx = 0, dy = 0, mouse = 0, mutedMouse = 0, drag = null;
   let focus = false, tap = false, reload = false, interact = false, pause = false;
   let dead = false, lockWanted = false, wasLocked = false;
+  let useTarget = null, lastUse = -Infinity, lastFineTouch = -Infinity;
   const active = () => !dead && (options.isActive?.() ?? true);
   const locked = () => doc.pointerLockElement === canvas;
   function on(node, type, fn, opts) {
@@ -53,6 +54,7 @@ export function createInput(canvas, root, options = {}) {
   function floorBoundary() {
     dx = dy = 0;
     focus = tap = reload = interact = pause = false;
+    useTarget = null;
     touchEdges.clear();
     mutedMouse = mouse & 3;
     for (const p of fingers.values()) {
@@ -70,6 +72,7 @@ export function createInput(canvas, root, options = {}) {
     mouse = mutedMouse = dx = dy = 0;
     drag = null;
     focus = tap = reload = interact = pause = false;
+    useTarget = null;
     paint();
   }
   function mode(touch) {
@@ -80,7 +83,10 @@ export function createInput(canvas, root, options = {}) {
   }
   // This also registers the device used on the title screen before lock().
   on(win, 'pointerdown', e => {
-    if (e.target === canvas || host.contains(e.target)) mode(e.pointerType === 'touch' || e.pointerType === 'pen');
+    if (e.target !== canvas && !host.contains(e.target)) return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') { lastFineTouch=win.performance.now();mode(true); }
+    else if (e.pointerType === 'mouse' && !e.target?.closest?.('#touch button') &&
+      !e.sourceCapabilities?.firesTouchEvents && win.performance.now()-lastFineTouch>550) mode(false);
   }, true);
 
   function unlock() {
@@ -127,7 +133,8 @@ export function createInput(canvas, root, options = {}) {
   const bit = button => [1, 4, 2][button] || 0;
   on(canvas, 'contextmenu', e => { if (active()) e.preventDefault(); });
   on(canvas, 'mousedown', e => {
-    if (!active() || !bit(e.button) || e.sourceCapabilities?.firesTouchEvents) return;
+    if (!active() || !bit(e.button) || e.sourceCapabilities?.firesTouchEvents ||
+        (mobile && win.performance.now()-lastFineTouch<=550)) return;
     e.preventDefault();
     mode(false);
     if (mutedMouse & bit(e.button)) return;
@@ -157,9 +164,18 @@ export function createInput(canvas, root, options = {}) {
   function release(target, id) {
     try { if (target?.hasPointerCapture?.(id)) target.releasePointerCapture(id); } catch {}
   }
+  function commitUse(physical=false) {
+    if (!active() || !use || use.hidden || use.disabled) return;
+    const now=win.performance.now();
+    if (!physical && now-lastUse<500) return;
+    lastUse=now; interact=true;
+    // Bind a mobile tap to the prompt the player actually saw. A moving
+    // joystick cannot turn a buffered pickup into an elevator action.
+    useTarget=use.dataset.useTarget||null;
+  }
   function action(role) {
     if (role === 'fire') tap = true;
-    if (role === 'use') interact = true;
+    if (role === 'use') commitUse();
     if (role === 'reload') reload = true;
     if (role === 'pause') pause = true;
   }
@@ -193,7 +209,8 @@ export function createInput(canvas, root, options = {}) {
     }
     if (target !== canvas) {
       lastTouch.set(target, win.performance.now());
-      touchEdges.add(role);
+      if(role==='use')commitUse(true);
+      else touchEdges.add(role);
     }
     paint();
   }
@@ -241,8 +258,15 @@ export function createInput(canvas, root, options = {}) {
   on(win, 'pointermove', move, {passive:false});
   on(win, 'pointerup', up);
   on(win, 'pointercancel', up);
+  // Some embedded browsers deliver a touchend or click without usable
+  // pointer capture. Accept either as a fallback for this one-shot button.
+  on(use,'touchend',e=>{
+    if(!active()||use.hidden||use.disabled)return;
+    e.preventDefault();commitUse();
+  },{passive:false});
   for (const button of buttons) {
     on(button, 'click', e => {
+      if(button===use){commitUse();return;}
       // Pointer touches are already handled on contact. Support desktop clicks
       // and keyboard activation, without replaying the subsequent touch click.
       if (!active() || button.hidden || button.disabled || e.sourceCapabilities?.firesTouchEvents ||
@@ -264,11 +288,13 @@ export function createInput(canvas, root, options = {}) {
     const state = {moveX:x/n, moveY:y/n, lookX:dx, lookY:dy,
       fire:tap || !!(mouse & ~mutedMouse & 1) || has('fire') || touchEdges.has('fire'),
       aim:focus || !!(mouse & ~mutedMouse & 2) || has('aim'),
-      reload:reload || touchEdges.has('reload'), interact:interact || touchEdges.has('use'),
+      reload:reload || touchEdges.has('reload'), interact,
       pause:pause || touchEdges.has('pause')};
+    if(interact&&useTarget)state.useTarget=useTarget;
     touchEdges.clear();
     dx = dy = 0;
     tap = reload = interact = pause = false;
+    useTarget = null;
     return state;
   }
   function destroy() {

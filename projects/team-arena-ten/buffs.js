@@ -127,7 +127,7 @@ export function createBuffs(THREE,scene) {
     if(!s)return;
     level=layout;
     boxes=layout.blocks.map(([x,z,w,d])=>[x-w/2,x+w/2,z-d/2,z+d/2]);
-    s.buff=null;s.buffDrops=[];
+    s.buff=null;s.buffDrops=[];s.buffPickup=null;
     serial=(floor+1)*1000;lastTime=s.time;lastTake=-Infinity;
     seed=(runSeed??(Math.random()*4294967296))^Math.imul(floor+1,0x68bc21eb);
     ordinal=lastDrop=misses=0;
@@ -149,7 +149,7 @@ export function createBuffs(THREE,scene) {
     lastDrop=ordinal;misses=0;
     return true;
   }
-  function update(s,reduced=false) {
+  function update(s,reduced=false,control={}) {
     if(!s || s!==state)return;
     const dt=Math.max(0,s.time-lastTime);lastTime=s.time;
     if(s.buff) {
@@ -157,22 +157,33 @@ export function createBuffs(THREE,scene) {
       if(s.buff.left<1e-7)s.buff=null;
     }
     for(let j=s.buffDrops.length-1;j>=0;j--)if(s.buffDrops[j].until<=s.time)s.buffDrops.splice(j,1);
+    s.buffPickup=null;
     if(!s.dead&&!s.exited) {
       const count=s.events.length;
       for(let j=0;j<count;j++) {
         const e=s.events[j];
         if(e.type==='down')drawBonus(s,e);
       }
-      if(s.time-lastTake>=.85)for(let j=0;j<s.buffDrops.length;j++) {
-        const d=s.buffDrops[j];
-        if(sq(s.x,s.z,d)>1.15**2||!visible(s.x,s.z,d.x,d.z,boxes))continue;
-        const spec=byId.get(d.kind), previous=s.buff?.id;
-        s.buff={...spec,left:spec.duration};
-        s.buffDrops.splice(j,1);lastTake=s.time;
-        s.events.push({type:'buff',kind:d.kind,name:spec.name,color:spec.color,duration:spec.duration,
-          refreshed:previous===d.kind,previous,description:spec.description,
-          x:d.x,y:.78,z:d.z,time:s.time});
-        break;
+      if(s.time-lastTake>=.85){
+        const auto=control.mobile?1.56:1.15, reach=control.mobile?2.45:1.90;
+        let nearest=Infinity, automatic=null, requested=null;
+        for(const d of s.buffDrops){
+          const dist=sq(s.x,s.z,d);
+          if(dist>reach**2||!visible(s.x,s.z,d.x,d.z,boxes))continue;
+          if(dist<nearest){nearest=dist;s.buffPickup=d;}
+          if(dist<=auto**2&&(!automatic||dist<sq(s.x,s.z,automatic)))automatic=d;
+          if(control.interact&&control.useTarget==='buff:'+d.id)requested=d;
+        }
+        if(control.interact&&!control.useTarget&&!s.pickup&&!(s.cleared&&s.atExit))requested=s.buffPickup;
+        const d=requested||automatic;
+        if(d){
+          const spec=byId.get(d.kind),previous=s.buff?.id;
+          s.buff={...spec,left:spec.duration};
+          s.buffDrops.splice(s.buffDrops.indexOf(d),1);lastTake=s.time;s.buffPickup=null;
+          s.events.push({type:'buff',kind:d.kind,name:spec.name,color:spec.color,duration:spec.duration,
+            refreshed:previous===d.kind,previous,description:spec.description,
+            x:d.x,y:.78,z:d.z,time:s.time});
+        }
       }
     }
     view?.draw(s,reduced);

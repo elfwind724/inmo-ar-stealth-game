@@ -168,7 +168,8 @@ export function createArena(level, index=0, opts={}) {
   };
   const updateExit=()=>{
     s.distanceToExit=Math.hypot(exitX-s.x,exitZ-s.z);
-    s.atExit=s.distanceToExit<=EXIT_RADIUS;
+    s.atExit=s.distanceToExit<=(opts.mobile?2.85:EXIT_RADIUS)&&
+      (!opts.mobile||segmentClear(s.x,.55,s.z,exitX,.55,exitZ));
   };
   let cooldown=0, intent=0, lastFire=false, lastReload=false, pace=0;
 
@@ -383,7 +384,7 @@ export function createArena(level, index=0, opts={}) {
   function nearby() {
     s.pickup=null;
     if(s.dead || (s.cleared && s.atExit))return;
-    let best=1.4*1.4;
+    let best=(opts.mobile?2.05:1.4)**2;
     for(const card of s.drops){
       const d=flatSq(s.x,s.z,card);
       if(d>best || !segmentClear(s.x,.56,s.z,card.x,.56,card.z))continue;
@@ -746,15 +747,18 @@ export function createArena(level, index=0, opts={}) {
     for(const b of bots)if(b.lastMark&&b.lastMark.until<=s.time)b.lastMark=null;
     updateExit();
     nearby();
-    if (s.cleared && s.atExit && input.interact) {
+    if (s.cleared && s.atExit && input.interact && (!input.useTarget||input.useTarget==='exit')) {
       s.exited=true;
       emit('exit',exitX,.1,exitZ);
-    } else if(s.pickup && input.interact) {
-      const card=s.pickup;
-      equip(card.kit);
-      s.drops.splice(s.drops.indexOf(card),1);
-      emit('pickup',card.x,.56,card.z,null,{kit:card.kit,id:card.id,paint:kit.paint});
-      nearby();
+    } else if(input.interact && (!input.useTarget||input.useTarget.startsWith('gear:')) && !(s.cleared&&s.atExit)) {
+      const card=input.useTarget?s.drops.find(d=>'gear:'+d.id===input.useTarget &&
+        flatSq(s.x,s.z,d)<=(opts.mobile?2.12:1.4)**2 && segmentClear(s.x,.56,s.z,d.x,.56,d.z)):s.pickup;
+      if(card){
+        equip(card.kit);
+        s.drops.splice(s.drops.indexOf(card),1);
+        emit('pickup',card.x,.56,card.z,null,{kit:card.kit,id:card.id,paint:kit.paint});
+        nearby();
+      }
     }
     s.targetIndex=s.cleared || s.dead ? -1 : (primaryMark().bot?.index ?? -1);
     s.onTarget=s.targetIndex>=0;
