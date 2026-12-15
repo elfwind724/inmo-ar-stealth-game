@@ -5,6 +5,10 @@ const TYPES = [
   {id:'refill', name:'快充', color:'#ffbc53', duration:12, description:'补彩速度 +50%'}
 ];
 const byId = new Map(TYPES.map(b=>[b.id,b]));
+export function describeBonus(drop){
+  const b=byId.get(drop?.kind);
+  return b?{...b,id:drop.id,kind:b.id}:null;
+}
 const sq = (x,z,p)=>(p.x-x)**2+(p.z-z)**2;
 function mix(x) {
   x = Math.imul(x ^ (x>>>16),0x7feb352d);
@@ -127,7 +131,7 @@ export function createBuffs(THREE,scene) {
     if(!s)return;
     level=layout;
     boxes=layout.blocks.map(([x,z,w,d])=>[x-w/2,x+w/2,z-d/2,z+d/2]);
-    s.buff=null;s.buffDrops=[];s.buffPickup=null;
+    s.buff=null;s.buffDrops=[];s.buffPickup=null;s.buffPreview=null;
     serial=(floor+1)*1000;lastTime=s.time;lastTake=-Infinity;
     seed=(runSeed??(Math.random()*4294967296))^Math.imul(floor+1,0x68bc21eb);
     ordinal=lastDrop=misses=0;
@@ -157,33 +161,40 @@ export function createBuffs(THREE,scene) {
       if(s.buff.left<1e-7)s.buff=null;
     }
     for(let j=s.buffDrops.length-1;j>=0;j--)if(s.buffDrops[j].until<=s.time)s.buffDrops.splice(j,1);
-    s.buffPickup=null;
+    s.buffPickup=null;s.buffPreview=null;
     if(!s.dead&&!s.exited) {
       const count=s.events.length;
-      for(let j=0;j<count;j++) {
+      for(let j=0;j<count;j++){
         const e=s.events[j];
         if(e.type==='down')drawBonus(s,e);
       }
-      if(s.time-lastTake>=.85){
-        const auto=control.mobile?1.56:1.15, reach=control.mobile?2.45:1.90;
-        let nearest=Infinity, automatic=null, requested=null;
-        for(const d of s.buffDrops){
-          const dist=sq(s.x,s.z,d);
-          if(dist>reach**2||!visible(s.x,s.z,d.x,d.z,boxes))continue;
-          if(dist<nearest){nearest=dist;s.buffPickup=d;}
-          if(dist<=auto**2&&(!automatic||dist<sq(s.x,s.z,automatic)))automatic=d;
-          if(control.interact&&control.useTarget==='buff:'+d.id)requested=d;
-        }
-        if(control.interact&&!control.useTarget&&!s.pickup&&!(s.cleared&&s.atExit))requested=s.buffPickup;
-        const d=requested||automatic;
-        if(d){
-          const spec=byId.get(d.kind),previous=s.buff?.id;
-          s.buff={...spec,left:spec.duration};
-          s.buffDrops.splice(s.buffDrops.indexOf(d),1);lastTake=s.time;s.buffPickup=null;
-          s.events.push({type:'buff',kind:d.kind,name:spec.name,color:spec.color,duration:spec.duration,
-            refreshed:previous===d.kind,previous,description:spec.description,
-            x:d.x,y:.78,z:d.z,time:s.time});
-        }
+      const auto=control.mobile?1.56:1.15,reach=control.mobile?2.45:1.90;
+      const canTake=s.time-lastTake>=.85;
+      let nearest=(control.mobile?3.48:2.67)**2,automatic=null,requested=null;
+      for(const d of s.buffDrops){
+        const dist=sq(s.x,s.z,d);
+        if(dist>nearest||!visible(s.x,s.z,d.x,d.z,boxes))continue;
+        nearest=dist;s.buffPreview=d;
+        if(!canTake||dist>reach**2)continue;
+        s.buffPickup=d;
+        if(dist<=auto**2)automatic=d;
+      }
+      // A tap names a specific badge; validate that it remains within reach
+      // even if the player has just passed a different, closer one.
+      if(canTake&&control.interact&&control.useTarget?.startsWith('buff:')){
+        requested=s.buffDrops.find(d=>control.useTarget==='buff:'+d.id&&sq(s.x,s.z,d)<=reach**2&&visible(s.x,s.z,d.x,d.z,boxes));
+      }else if(canTake&&control.interact&&!control.useTarget&&!s.pickup&&!(s.cleared&&s.atExit)){
+        requested=s.buffPickup;
+      }
+      const d=requested||automatic;
+      if(d){
+        const spec=byId.get(d.kind),previous=s.buff?.id;
+        s.buff={...spec,left:spec.duration};
+        s.buffDrops.splice(s.buffDrops.indexOf(d),1);lastTake=s.time;s.buffPickup=null;
+        if(s.buffPreview===d)s.buffPreview=null;
+        s.events.push({type:'buff',kind:d.kind,name:spec.name,color:spec.color,duration:spec.duration,
+          refreshed:previous===d.kind,previous,description:spec.description,
+          x:d.x,y:.78,z:d.z,time:s.time});
       }
     }
     view?.draw(s,reduced);

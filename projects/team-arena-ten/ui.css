@@ -643,3 +643,25 @@
 #touch #use:disabled{background:#162343be;color:#e3effd;border-color:#9facbc;opacity:.76;pointer-events:none}
 .at-hud[data-clear] #touch #use{width:max(var(--big),78px);height:var(--big)}
 .at-ui[data-mobile] .at-loot-prompt{width:max-content;max-width:min(73vw,275px);text-wrap:wrap}
+
+/* Inspect near drops before spending an interaction. These cards are read-only
+   and never take a thumb away from the active controls. */
+.at-loot-prompt[data-inspect]{display:grid;gap:5px;width:min(352px,72vw);max-width:none;
+  background:transparent;border:0;padding:0;text-align:left;bottom:calc(var(--safe-b) + 12vh)}
+.at-loot-prompt .at-drop-card{color:#f5fbff;text-align:left;padding:5px 8px 5px 9px;
+  background:#0a192dea;border:1px solid #adcddb55;border-left:3px solid var(--drop-accent,#d2ff4e);
+  border-radius:3px;line-height:1.25;font-size:12px}
+.at-drop-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:3px}
+.at-drop-head strong{font-size:14px;font-weight:900;color:var(--drop-accent,#d2ff4e)}
+.at-drop-head small,.at-drop-hint{font-size:11px;font-weight:700;color:#afc3d8}
+.at-drop-stats{font-weight:750;line-height:1.28;overflow-wrap:anywhere}
+.at-drop-hint{margin-top:2px}
+.at-loot-prompt[data-inspect] .at-drop-toast{padding:3px 6px;background:#101c35e8;border-radius:3px;justify-self:start;font-size:11px}
+@media(max-width:520px) and (orientation:portrait){
+  .at-ui[data-mobile] .at-loot-prompt[data-inspect]{left:max(14px,var(--safe-l));transform:none;
+    width:calc(100vw - var(--safe-l) - var(--safe-r) - 166px);max-width:235px;
+    bottom:calc(var(--safe-b) + clamp(165px,24vh,225px))}
+}
+@media(orientation:landscape) and (max-height:460px){
+  .at-ui[data-mobile] .at-loot-prompt[data-inspect]{width:min(320px,44vw);max-width:44vw;bottom:calc(var(--safe-b) + 12px)}
+}

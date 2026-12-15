@@ -152,7 +152,7 @@ export function createArena(level, index=0, opts={}) {
     loadout:kit.id, cost:kit.cost, paint:kit.paint, aimFov:kit.focusFov,
     health:100, maxHealth:100, buff:null, energy:18, capacity:18, charging:0, chargeDuration:1.05,
     bots, remaining:bots.length, cleared:bots.length===0, dead:false, time:0, aim:false,
-    drops:[], pickup:null, events:[], distanceToExit:Infinity, atExit:false, exited:false,
+    drops:[], pickup:null, pickupPreview:null, events:[], distanceToExit:Infinity, atExit:false, exited:false,
     shots:0, hits:0, score:0, bullseyes:0, combo:0, maxCombo:0, comboLeft:0, invulnerable:0,
     speed:0, onTarget:false, targetIndex:-1, lastMark:null, lastResult:null
   };
@@ -382,13 +382,14 @@ export function createArena(level, index=0, opts={}) {
     s.drops.push({id:100*(floor+1)+b.index+1,kit:LOADOUTS[next].id,x:b.x,z:b.z});
   }
   function nearby() {
-    s.pickup=null;
-    if(s.dead || (s.cleared && s.atExit))return;
-    let best=(opts.mobile?2.05:1.4)**2;
+    s.pickup=null;s.pickupPreview=null;
+    if(s.dead || (s.cleared&&s.atExit))return;
+    let best=(opts.mobile?2.05:1.4)**2, preview=(opts.mobile?3.35:2.7)**2;
     for(const card of s.drops){
       const d=flatSq(s.x,s.z,card);
-      if(d>best || !segmentClear(s.x,.56,s.z,card.x,.56,card.z))continue;
-      s.pickup=card;best=d;
+      if(d>preview || !segmentClear(s.x,.56,s.z,card.x,.56,card.z))continue;
+      s.pickupPreview=card;preview=d;
+      if(d<=best){s.pickup=card;best=d;}
     }
   }
   function colorMark({x,y,z,bot:b,bullseye=false,region='bib',segment=-1,bibX,bibY},ink,shot) {

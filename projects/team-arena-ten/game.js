@@ -8,7 +8,7 @@ import {createUI} from './ui.js';
 import {createFX} from './fx.js';
 import {createBubbles} from './bubbles.js';
 import {createLoot} from './loot.js';
-import {createBuffs} from './buffs.js';
+import {createBuffs,describeBonus} from './buffs.js';
 import {createNameplates} from './nameplates.js';
 import {createHaptics} from './haptics.js';
 import {createSoundtrack} from './soundtrack.js';
@@ -113,12 +113,15 @@ function snapshot(extra={}){
   const targetDistance=lastBot?Math.hypot(lastBot.x-s.x,lastBot.z-s.z):null;
   const threat=Boolean(s?.bots.some(b=>b.hp>0&&b.windup>.14&&b.zoneRadius>0&&Number.isFinite(b.targetX)&&Math.hypot(s.x-b.targetX,s.z-b.targetZ)<b.zoneRadius));
   const buff=mode==='playing'?s?.buff:null;
+  const gearCard=s?.pickupPreview,gear=gearCard?LOADOUTS.find(k=>k.id===gearCard.kit):null;
   return {
     buffs:buff?[{id:buff.id,title:buff.name,remaining:buff.left,duration:buff.duration,color:buff.color}]:[],
     loadout:mode!=='title'&&typeof s?.loadout==='string'?s.loadout:save.loadout,loadouts:LOADOUTS,
     pickup:s?.pickup?LOADOUTS.find(k=>k.id===s.pickup.kit)?.name:null,
     pickupId:s?.pickup?.id,
-    buffPickup:s?.buffPickup?{id:s.buffPickup.id,name:s.buffPickup.name}:null,
+    gearPreview:gear?{...gear,dropId:gearCard.id}:null,
+    buffPreview:describeBonus(s?.buffPreview),
+    buffPickup:describeBonus(s?.buffPickup),
     useToast:now<feedbackUntil&&/^(已拾取|已获得) · /.test(lastFeedback)?lastFeedback:'',
     bullseye:now<bullUntil, score:s?.score??0, impact:now<impactUntil?impact:null, arrival:now<arrivalUntil?arrival:null,
     floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,

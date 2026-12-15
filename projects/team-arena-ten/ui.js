@@ -162,7 +162,15 @@ function touchButton(id,label,ic){
 function hud(){
   return `<div class="at-hud" hidden>
     <div class="at-rim"></div>
-    <div class="at-bull" hidden><span>胸牌正中</span> <b>+35</b></div><div class="at-loot-prompt" role="status" hidden></div>
+    <div class="at-bull" hidden><span>胸牌正中</span> <b>+35</b></div><div class="at-loot-prompt" role="status" hidden>
+      <div class="at-drop-card" data-drop="gear" hidden>
+        <div class="at-drop-head"><strong></strong><small></small></div><div class="at-drop-stats"></div><div class="at-drop-hint"></div>
+      </div>
+      <div class="at-drop-card" data-drop="buff" hidden>
+        <div class="at-drop-head"><strong></strong><small></small></div><div class="at-drop-stats"></div><div class="at-drop-hint"></div>
+      </div>
+      <b class="at-drop-toast" hidden></b>
+    </div>
     <div class="at-stage">
       <div class="at-floor"><b></b><strong></strong><span>${icon('bot')}<em></em></span></div>
       <div class="at-bars">
@@ -287,6 +295,7 @@ function settingsPage(d){
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
     <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。<br>
       <b>命中反馈</b>　彩弹打中队服会留下颜色，头顶同步扣盾。护目镜不计分。<br>
+      <b>道具预览</b>　靠近先看名称和数值，再走一步就能拾取。<br>
       <b>彩弹器</b>　靠近后按 E 或点「拾取」换装。<br>
       <b>限时加成</b>　走近发光道具自动拾取，也可点「拿增益」或按 E。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
   </div>`;
@@ -366,6 +375,39 @@ export function createUI(root, callbacks={}){
   };
   const arrival=q('.at-arrival'), arrivalFloor=q('.at-arrival b'), arrivalName=q('.at-arrival strong'), arrivalBrief=q('.at-arrival span');
   const callout=q('.at-callout'), callLabel=q('.at-callout b'), callDetail=q('.at-callout span');
+  const dropNodes=['gear','buff'].map(kind=>{
+    const el=q('.at-drop-card[data-drop='+kind+']');
+    return {el,title:el.querySelector('strong'),type:el.querySelector('small'),stats:el.querySelector('.at-drop-stats'),hint:el.querySelector('.at-drop-hint')};
+  });
+  const dropToast=q('.at-drop-toast');
+  function showDrop(node,data){
+    visible(node.el,!!data);if(!data)return;
+    text(node.title,data.title);text(node.type,data.type);
+    text(node.stats,data.stats);text(node.hint,data.hint);
+    value(node.el,'--drop-accent',data.color);
+  }
+  function inspectDrops(d,action,ready){
+    const g=d.gearPreview, b=d.buffPreview;
+    const gear=g?.name&&!ready?{
+      title:g.name,type:g.type||'彩弹器',
+      stats:(g.id==='scatter'?'主点扣盾 '+g.ink+' · 花瓣 2':'扣盾 '+g.ink)+' · 耗彩 '+g.cost+' · 射程 '+g.reach+' m · '+g.beat+' 秒/发',
+      hint:action==='gear'?(d.mobile?'点右下「拾取」':'按 E 拾取'):'走近可拾取',
+      color:Number.isInteger(g.paint)?'#'+g.paint.toString(16).padStart(6,'0'):'#dcff81'
+    }:null;
+    const bonus=b?.name&&!ready?{
+      title:b.name,type:'限时增益',
+      stats:b.description+' · 持续 '+b.duration+' 秒',
+      hint:action==='buff'?(d.mobile?'点「拿增益」或走近':'按 E 或走近拾取'):'走近自动拾取',
+      color:/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#87fbf3'
+    }:null;
+    showDrop(dropNodes[0],gear);showDrop(dropNodes[1],bonus);
+    const fallback=(!gear&&action==='gear')?(d.mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup:
+      (!bonus&&action==='buff')?(d.mobile?'点「拿增益」 · ':'按 E 拾取 · ')+d.buffPickup.name:'';
+    const toast=d.useToast||fallback;
+    text(dropToast,toast);visible(dropToast,!!toast);
+    flag(hudEls.loot,'data-inspect',!!(gear||bonus));
+    visible(hudEls.loot,!!(gear||bonus||toast));
+  }
   const hitLabels={hit:['命中',''],out:['OUT','对手出局'],hurt:['','队服染色']};
   let lastPulse=null, alternate=false;
   let state={sensitivity:1, reducedMotion:false, sound:true, music:true, haptics:true, cameraPulse:true}, mode='', sub='', dead=false;
@@ -501,10 +543,7 @@ export function createUI(root, callbacks={}){
       if(e.lift.getAttribute('aria-label')!==label)e.lift.setAttribute('aria-label',label);
     }
     text(e.name,actionText);
-    const lootText=pickup?(mobile?'点「拾取」换装 · ':'按 E 拾取 · ')+d.pickup:
-      bonus?(mobile?'点「拿增益」，走近也会自动拾取 · ':'按 E 拾取 · ')+bonus.name:d.useToast||'';
-    visible(e.loot,!!lootText);
-    text(e.loot,lootText);
+    inspectDrops(d,action,ready);
     const kind=impactCue(d);
     const danger=!!d.threat&&!cleared;
     visible(e.warning,danger);
