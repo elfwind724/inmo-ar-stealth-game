@@ -61,10 +61,11 @@ export function createNameplates(THREE,root,camera){
     for(const p of pool){p.key='';p.frac=-1;}
   }
   function addSlot(){
-    const el=doc.createElement('div'),name=doc.createElement('b'),meter=doc.createElement('i'),bar=doc.createElement('s');
+    const el=doc.createElement('div'),name=doc.createElement('b'),meter=doc.createElement('i'),bar=doc.createElement('s'),tag=doc.createElement('span');
     el.hidden=true;el.className='ar-nameplate';el.setAttribute('role','img');
-    meter.append(bar);el.append(name,meter);layer.append(el);
-    pool.push({el,name,bar,frac:-1,key:'',shown:false,xy:'',width:0,height:0});
+    tag.className='ar-tag-state';tag.hidden=true;tag.setAttribute('aria-hidden','true');
+    meter.append(bar);el.append(name,meter,tag);layer.append(el);
+    pool.push({el,name,bar,tag,frac:-1,key:'',shown:false,xy:'',width:0,height:0});
   }
   function reserve(w,h,mobile,state){
     busy.length=0;
@@ -102,10 +103,13 @@ export function createNameplates(THREE,root,camera){
   }
   function place(a,w,h,mobile){
     const s=a.slot;
-    const compact=a.dist>(mobile?13:17)&&!a.focused&&!a.boss;
+    const active=!!a.mark||a.stagger;
+    const compact=a.dist>(mobile?13:17)&&!a.focused&&!a.boss&&!active;
     const base=Math.floor(a.y-5);
     for(let attempt=0;attempt<(compact?1:2);attempt++){
-      const mini=compact||attempt===1, pw=mini?43:mobile?54:62,ph=mini?21:mobile?25:28;
+      const mini=compact||attempt===1;
+      const pw=active?(mini?60:mobile?70:79):mini?43:mobile?54:62;
+      const ph=(mini?21:mobile?25:28)+(active?14:0);
       const center=clamp(Math.round(a.x-pw/2),5,w-pw-5);
       let best=Infinity,left=0,top=0;
       for(const offset of [0,-Math.round(pw*.44),Math.round(pw*.44),-Math.round(pw*.79),Math.round(pw*.79)]){
@@ -131,6 +135,13 @@ export function createNameplates(THREE,root,camera){
       setFlag(s.el,'data-compact',mini);
       setFlag(s.el,'data-focus',a.focused);
       setFlag(s.el,'data-boss',a.boss);
+      setFlag(s.el,'data-tag',active);
+      setFlag(s.el,'data-stagger',a.stagger);
+      if(s.tag.hidden===active)s.tag.hidden=!active;
+      if(active){
+        const label=(a.mark?.amount>0?'−'+a.mark.amount+'  ':'')+(a.stagger?'硬直':'护盾');
+        if(s.tag.textContent!==label)s.tag.textContent=label;
+      }
       if(s.width!==pw){s.el.style.width=pw+'px';s.width=pw;}
       if(s.height!==ph){s.el.style.height=ph+'px';s.height=ph;}
       const xy='translate3d('+left+'px,'+top+'px,0)';
@@ -182,11 +193,13 @@ export function createNameplates(THREE,root,camera){
         slot.key=key;slot.frac=-1;slot.el.dataset.index=String(idx);
         slot.name.textContent=boss?'老板':(idx<10?handles[(floor*10+idx)%handles.length]:extraPrefix[floor%10]+extraNames[(idx-10)%extraNames.length]);
       }
-      candidates.push({slot,boss,focused,hp:b.hp,maxHp:b.maxHp||b.hp,dist,x:(point.x+1)*w*.5,y:(1-point.y)*h*.5});
+      const mark=b.lastMark&&state.time-b.lastMark.time<=.46?b.lastMark:null;
+      const stagger=(b.stagger??0)>0;
+      candidates.push({slot,boss,focused,mark,stagger,hp:b.hp,maxHp:b.maxHp||b.hp,dist,x:(point.x+1)*w*.5,y:(1-point.y)*h*.5});
     }
     if(candidates.length){
       reserve(w,h,mobile,state);
-      candidates.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.boss)-Number(a.boss)||a.dist-b.dist);
+      candidates.sort((a,b)=>Number(!!b.mark||b.stagger)-Number(!!a.mark||a.stagger)||Number(b.focused)-Number(a.focused)||Number(b.boss)-Number(a.boss)||a.dist-b.dist);
       for(const c of candidates)place(c,w,h,mobile);
     }
     for(const slot of pool)if(slot.el.hidden===slot.shown)slot.el.hidden=!slot.shown;

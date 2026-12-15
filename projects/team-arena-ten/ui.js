@@ -279,12 +279,14 @@ function settingsPage(d){
       </div>
     </section>
     <label class="at-slide">转向灵敏度<input type="range" min="0.35" max="2" step="0.05" data-opt="sensitivity" value="${clamp(d.sensitivity??1,.35,2)}"><output>${Math.round(100*clamp(d.sensitivity??1,.35,2))}%</output></label>
-    <label class="at-switch">游戏声音<input type="checkbox" role="switch" data-opt="sound" ${d.sound===false?'':'checked'}><i></i></label>
+    <label class="at-switch">游戏音效<input type="checkbox" role="switch" data-opt="sound" ${d.sound===false?'':'checked'}><i></i></label>
+    <label class="at-switch">背景音乐<input type="checkbox" role="switch" data-opt="music" ${d.music===false?'':'checked'}><i></i></label>
     <label class="at-switch">触感反馈<input type="checkbox" role="switch" data-opt="haptics" ${d.haptics===false?'':'checked'}><i></i></label>
     <small class="at-haptic-help">${d.hapticSupported?'支持的触屏设备在命中和出局时短振。':'此浏览器未开放振动，仍显示命中提示。'} 减少动态效果会关闭硬件振动。</small>
     <label class="at-switch">轻微画面震动<input type="checkbox" role="switch" data-opt="cameraPulse" ${d.cameraPulse===false?'':'checked'}><i></i></label>
     <label class="at-switch">减少动态效果<input type="checkbox" role="switch" data-opt="reducedMotion" ${d.reducedMotion?'checked':''}><i></i></label>
     <p class="at-rule">给本层同事都打上彩色印记，再走到电梯前的绿色地垫。脚下出现彩圈时，及时移开。<br>
+      <b>命中反馈</b>　彩弹打中队服会留下颜色，头顶同步扣盾。护目镜不计分。<br>
       <b>彩弹器</b>　靠近后按 E 或点「拾取」换装。<br>
       <b>限时加成</b>　走近发光道具自动拾取。疾跑、护盾、快充同一时间只生效一种：同类重置倒计时，不同类替换。上楼保留剩余时间。</p>
   </div>`;
@@ -364,9 +366,9 @@ export function createUI(root, callbacks={}){
   };
   const arrival=q('.at-arrival'), arrivalFloor=q('.at-arrival b'), arrivalName=q('.at-arrival strong'), arrivalBrief=q('.at-arrival span');
   const callout=q('.at-callout'), callLabel=q('.at-callout b'), callDetail=q('.at-callout span');
-  const hitLabels={hit:['HIT',''],out:['OUT','对手出局'],hurt:['','队服染色']};
+  const hitLabels={hit:['命中',''],out:['OUT','对手出局'],hurt:['','队服染色']};
   let lastPulse=null, alternate=false;
-  let state={sensitivity:1, reducedMotion:false, sound:true, haptics:true, cameraPulse:true}, mode='', sub='', dead=false;
+  let state={sensitivity:1, reducedMotion:false, sound:true, music:true, haptics:true, cameraPulse:true}, mode='', sub='', dead=false;
   const buffs=q('.at-buffs'), buff=q('.at-buff'), buffName=q('.at-buff b'),
     buffTime=q('.at-buff time'), buffArc=q('.at-buff-progress');
   function setBuffs(active){
@@ -410,7 +412,7 @@ export function createUI(root, callbacks={}){
     if(label&&!callout.hidden){
       const m=d.impact||{};
       const detail=kind==='hit'&&Number.isFinite(m.hp)&&Number.isFinite(m.maxHp)?
-        '护盾 '+Math.max(0,m.hp)+' / '+m.maxHp:
+        (Number.isFinite(m.amount)?'−'+m.amount+' 护盾 · ':'护盾 ')+Math.max(0,m.hp)+' / '+m.maxHp:
         kind==='out'&&m.bonus?'对手出局 · 胸牌 +' + m.bonus:label[1];
       text(callLabel,label[0]);text(callDetail,detail);
     }
@@ -556,11 +558,11 @@ export function createUI(root, callbacks={}){
     if(opt==='sensitivity'){
       state.sensitivity=clamp(node.value,.35,2);
       text(panel.querySelector('output'),Math.round(state.sensitivity*100)+'%');
-    } else if(opt==='sound'||opt==='reducedMotion'||opt==='haptics'||opt==='cameraPulse'){
+    } else if(opt==='sound'||opt==='music'||opt==='reducedMotion'||opt==='haptics'||opt==='cameraPulse'){
       state[opt]=node.checked;
       flag(wrap,'data-reduced',state.reducedMotion);
     } else return;
-    callbacks.settings?.({sensitivity:state.sensitivity,reducedMotion:!!state.reducedMotion,sound:state.sound!==false,haptics:state.haptics!==false,cameraPulse:state.cameraPulse!==false});
+    callbacks.settings?.({sensitivity:state.sensitivity,reducedMotion:!!state.reducedMotion,sound:state.sound!==false,music:state.music!==false,haptics:state.haptics!==false,cameraPulse:state.cameraPulse!==false});
   }
   function key(ev){
     if(dead||mode==='playing'||!sub||ev.key!=='Escape')return;

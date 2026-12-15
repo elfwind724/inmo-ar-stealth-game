@@ -688,6 +688,18 @@ export function createFX(T,scene,camera){
     cue.position.set(0,.005,.28);source.position.set(.23,-.015,.431);
     const slot={main,body,bib,hull,hoops,legs,marks,stamp,shadow,wet,cue,focus,ground,outer,inner,source,color,track,recovery,dock,
       type:null,lastWindup:0,lastHp:0,flashLife:0,oldPhase:1};
+    // Mirror the garment pieces in the displayed pose. Only numbers leave
+    // the view: no scene nodes, renderer, or matrices in the game rules.
+    slot.lines=[];
+    for(const l of legs){
+      const k=l.side,rows=slot.lines;
+      rows.push([hoops,[k*.216,-.018,0],[k*.28,-.303,.036],.071,'sleeve'],
+        [hoops,[k*.28,-.303,.036],[k*.208,-.307,.264],.052,'sleeve'],
+        [l.thigh,[0,0,0],[0,-.39,0],.096,'trousers'],
+        [l.calf,[0,0,0],[0,-.35,0],.072,'trousers'],
+        [l.shoe,[0,.061,-.024],[0,.061,.146],.066,'shoes']);
+    }
+    slot.garment={segments:slot.lines.map(line=>[0,0,0,0,0,0,0,line[4]]),bib:[],time:-1};
     botPool.push(slot);return slot;
   }
   const beamGeo=own(new T.CylinderGeometry(1,1,1,6,1,true));
@@ -925,10 +937,12 @@ export function createFX(T,scene,camera){
       slot.lastWindup=0;slot.oldPhase=1;slot.cue.visible=slot.source.visible=false;
       slot.track.visible=slot.recovery.visible=slot.dock.visible=false;
       slot.tagTime=0;slot.markCursor=0;slot.stride=0;slot.gait=0;slot.swing=null;slot.nextFoot=0;slot.heading=null;
-      slot.since=10;slot.amount=0;slot.strong=false;slot.dir=1;
+      slot.since=10;slot.amount=0;slot.strong=false;slot.dir=1;slot.brace=0;slot.armBase=0;
+      slot.garment.time=-1;
       slot.bib.position.set(0,0,0);slot.bib.rotation.set(0,0,0);slot.stamp.visible=slot.wet.visible=false;
       slot.lastMark=null;slot.paintedAt=-1;slot.arrival=-1;slot.response=1;
-      for(const mark of slot.marks)mark.visible=false;
+      for(const mark of slot.marks){mark.visible=false;mark.userData.segment=-1;}
+      if(slot.stamp.parent!==slot.bib)slot.bib.add(slot.stamp,slot.wet);
       if(!b)continue;
       const model=art.bots[b.type]||art.bots.scout;
       slot.hull.geometry=model.body;slot.hoops.geometry=model.orbit;
@@ -953,16 +967,47 @@ export function createFX(T,scene,camera){
     node.scale.y=joint.length()/.4;
     node.quaternion.setFromUnitVectors(downAxis,joint.normalize());
   }
+  const fabricPoint=new T.Vector3(),toLocal=new T.Matrix4();
+  function readGarment(s,b,t){
+    // Snapshot the same pose seen by the player, including a lifted shoe.
+    // Each body gets one traversal; all output arrays are reused next frame.
+    s.body.updateWorldMatrix(true,true);
+    const pose=b.garment=s.garment;
+    pose.time=t;s.bib.matrixWorld.toArray(pose.bib);
+    for(let i=0;i<s.lines.length;i++){
+      const [piece,from,to,r]=s.lines[i],line=pose.segments[i];
+      fabricPoint.fromArray(from).applyMatrix4(piece.matrixWorld).toArray(line,0);
+      fabricPoint.fromArray(to).applyMatrix4(piece.matrixWorld).toArray(line,3);
+      line[6]=r*s.size;
+    }
+    // Sleeve, trouser and shoe dye follows the original point as it moves.
+    // This prevents every dab being mysteriously relocated to the number.
+    let inverseReady=false;
+    for(const mark of s.marks){
+      if(!mark.visible||mark.userData.segment<0)continue;
+      const seg=pose.segments[mark.userData.segment],f=mark.userData.fraction;
+      if(!inverseReady){toLocal.copy(s.body.matrixWorld).invert();inverseReady=true;}
+      mark.position.set(seg[0]+f*(seg[3]-seg[0]),seg[1]+f*(seg[4]-seg[1]),seg[2]+f*(seg[5]-seg[2])).applyMatrix4(toLocal);
+      mark.position.z+=seg[6]/s.size+.009;
+      if(mark===s.lastMark){
+        s.stamp.position.copy(mark.position);s.stamp.position.z+=.014;
+        s.wet.position.copy(mark.position);s.wet.position.z+=.009;
+      }
+    }
+  }
   function posture(s,b,t,dt,windup,recovering,reduced){
-    // The contact pose, bright rim and colour all start on the first render
-    // of a confirmed hit, independent of dt. No delayed wind-up or hit-stop.
+    // A pose the eye can read: arms lift immediately, the player braces
+    // through the scored pause, then eases back into their own movement.
+    // A quick follow-up has its own accent without adding another stop.
     const age=s.since,tagged=b.hp<=0,key=s.strong||tagged;
-    const power=(key?1:.77)*s.response;
-    const decay=Math.max(0,age-.022);
-    s.amount=reduced||age>.45?0:power*Math.exp(-12*decay)*Math.cos(19*decay);
+    const power=(key?1:.88)*s.response;
+    const hold=tagged?.086:s.brace;
+    const fade=clamp((age-hold)/.168,0,1),release=1-fade*fade*(3-2*fade);
+    const accent=clamp(1-age/.088,0,1);
+    s.amount=reduced?0:power*release*(.81+.19*accent*accent);
     const kick=s.amount,sway=kick*s.dir;
-    const shuffle=reduced?0:Math.sin(Math.PI*clamp(age/.28,0,1))**2*power;
-    const life=clamp(age/(key?.193:.133),0,1);
+    const shuffle=kick*.83;
+    const life=clamp(age/(key?.278:.217),0,1);
     if(s.lastMark&&age<.4){
       const pigment=reduced?1:1+.41*Math.max(0,1-age/.133)**2;
       s.lastMark.scale.setScalar(s.lastMark.userData.footprint*pigment);
@@ -1046,7 +1091,7 @@ export function createFX(T,scene,camera){
     }
     const stride=Math.cos(s.stride)*s.gait*(reduced?.32:1);
     const bob=(.007-.019*Math.cos(2*s.stride))*s.gait*(reduced?.24:1);
-    s.body.position.y+=bob;
+    s.body.position.y+=bob-.044*kick;
     const chest=s.body.position.y/s.size,heel=-chest+.088;
     for(const l of s.legs){
       const side=l.side,air=l===s.swing;
@@ -1074,13 +1119,20 @@ export function createFX(T,scene,camera){
     s.hoops.visible=true;
     const outAge=1.28-s.tagTime, salute=tagged?clamp((outAge-.09)/.198,0,1):0;
     const rest=recovering?.34:windup?-.56*windup:-.055+.125*stride;
-    const reach=tagged?(reduced?-2.03:rest+(-2.13-rest)*salute):rest-.214*kick;
-    s.hoops.rotation.x+=(reach-s.hoops.rotation.x)*(reduced?1:1-Math.exp(-dt*17));
-    s.hoops.rotation.z=tagged?-.055+(reduced?0:.097*salute*Math.sin(outAge*11)):stride*.069+.074*sway;
-    s.bib.position.set(.034*sway,-.022*Math.max(0,kick),-.055*kick);
-    s.bib.rotation.x=.105*crouch+(reduced?0:.03*s.gait)-.139*kick;
-    s.bib.rotation.z=reduced?0:stride*.029-.087*sway;
-    s.bib.rotation.y=.77*sn*s.gait*(1-windup)+(reduced?0:-.115*stride+.023*Math.sin(t*2.1+(b.index||0))+.125*sway);
+    const reach=tagged?(reduced?-2.03:rest+(-2.13-rest)*salute):rest;
+    s.armBase+=(reach-s.armBase)*(reduced?1:1-Math.exp(-dt*17));
+    s.hoops.rotation.x=s.armBase-(tagged?.36:.61)*kick;
+    s.hoops.rotation.z=tagged?-.055+(reduced?0:.097*salute*Math.sin(outAge*11)):stride*.069+.115*sway;
+    const baseYaw=.77*sn*s.gait*(1-windup)+(reduced?0:-.115*stride+.023*Math.sin(t*2.1+(b.index||0)));
+    s.bib.rotation.set(.105*crouch+(reduced?0:.03*s.gait)-.287*kick,
+      baseYaw*(1-.72*kick)+.232*sway,reduced?0:stride*.029-.177*sway);
+    // Anchor the bend at the waistband. The planted shoe and court origin
+    // never move with the shoulders; lower links solve from the live floor.
+    if(kick>0){
+      s.bib.position.set(0,.343,0).applyQuaternion(s.bib.quaternion);
+      s.bib.position.y-=.343;
+    }else s.bib.position.set(0,0,0);
+    readGarment(s,b,t);
   }
   function judges(dt,state,reduced){
     for(let i=0;i<state.bots.length;i++){
@@ -1196,16 +1248,8 @@ export function createFX(T,scene,camera){
     if(s.events?.some(e=>e.type==='pulse')){pulse=1;contactCount++;}
     view(moving,s,input,reduced);
     pickupGlint(moving,s.events,reduced,s.buff);
-    // A miss can immediately follow a centre mark. Leave all dry colour
-    // intact while retiring the prior splash, even on the fastest card.
-    if(s.events?.some(e=>e.type==='miss')&&!s.events.some(e=>e.type==='hit')){
-      for(const slot of botPool)if(slot.lastMark){
-        slot.lastMark.scale.setScalar(slot.lastMark.userData.footprint);
-        slot.lastMark=null;slot.stamp.visible=slot.wet.visible=false;
-      }
-      for(const p of airborne)if(p.confirmed)p.life=0;
-      for(const d of drops)d.ttl=0;
-    }
+    // A later miss changes the reticle, not a previous participant's
+    // independently timed gesture, wet edge or air droplets.
     for(const e of s.events||[]){
       const actor=botPool[e.index??e.bot?.index??s.bots.indexOf(e.bot)];
       if(!actor)continue;
@@ -1213,13 +1257,29 @@ export function createFX(T,scene,camera){
         if(actor.lastMark)actor.lastMark.scale.setScalar(actor.lastMark.userData.footprint);
         const mark=actor.marks[actor.markCursor++%actor.marks.length];
         const tone=FEEL[e.loadout||s.loadout]||FEEL.field;
-        actor.response=clamp(.72+tone.kick*.28,.82,1.16);
+        actor.response=clamp(.79+tone.kick*.21,.91,1.11);
+        actor.brace=e.staggerDuration>0?e.staggerDuration*.74:
+          Math.max(.088,(e.bot?.stagger||0)*.72);
+        const line=actor.garment.segments[e.segment];
+        const limbHit=!!line&&e.region===line[7];
+        const anchor=limbHit?actor.body:actor.bib;
+        if(mark.parent!==anchor)anchor.add(mark);
+        if(actor.stamp.parent!==anchor)anchor.add(actor.stamp,actor.wet);
+        mark.userData.segment=limbHit?e.segment:-1;
+        if(limbHit){
+          const x=line[3]-line[0],y=line[4]-line[1],z=line[5]-line[2];
+          mark.userData.fraction=clamp(((e.x-line[0])*x+(e.y-line[1])*y+(e.z-line[2])*z)/
+            Math.max(.00001,x*x+y*y+z*z),.05,.95);
+        }
         actor.paintedAt=frame;
-        mark.userData.footprint=(e.bullseye?1.16:.86)*clamp(.84+.18*tone.spread,.9,1.16);
+        mark.userData.footprint=(limbHit?.67:e.bullseye?1.16:.86)*clamp(.84+.18*tone.spread,.9,1.16);
         mark.material.color.setHex(e.paint??0x42e1ff);mark.visible=true;
         if(!mark.userData.unmarked)mark.userData.unmarked=mark.position.clone();
         mark.position.copy(mark.userData.unmarked);
-        if(e.bullseye){mark.position.x=(actor.markCursor%3-1)*.025;mark.position.y=-.052;}
+        if(Number.isFinite(e.bibX)&&Number.isFinite(e.bibY)){
+          mark.position.x=clamp(e.bibX,-.15,.15);
+          mark.position.y=clamp(e.bibY,-.335,.12);
+        }else if(e.bullseye){mark.position.x=(actor.markCursor%3-1)*.025;mark.position.y=-.052;}
         else {
           const wearer=e.bot||s.bots[e.index];
           if(wearer&&Number.isFinite(e.x+e.y+e.z)){
@@ -1232,8 +1292,11 @@ export function createFX(T,scene,camera){
         actor.stamp.position.set(mark.position.x,mark.position.y,.188);
         actor.wet.position.set(mark.position.x,mark.position.y,.184);
         actor.wet.material.color.setHex(e.bullseye?0xcaff74:0xfffdec);
+        if(actor.since>.21||!actor.lastMark){
+          actor.dir=limbHit?(e.segment<5?-1:1):Math.abs(mark.position.x)>.035?
+            Math.sign(mark.position.x):actor.markCursor%2?1:-1;
+        }
         actor.lastMark=mark;actor.since=0;actor.strong=!!e.bullseye;
-        actor.dir=Math.abs(mark.position.x)>.035?Math.sign(mark.position.x):actor.markCursor%2?1:-1;
         actor.stamp.material.color.setHex(e.bullseye?0x54fff1:(e.paint??mint));
       }
       if(e.type==='down'){actor.tagTime=1.28;actor.since=0;actor.strong=true;}
@@ -1285,7 +1348,6 @@ export function createFX(T,scene,camera){
     }
     if(s.dead&&!dead)audio.event('failure');
     dead=!!s.dead;
-    if(!dead)audio.score(!!s.cleared,s.bots.some(b=>b.type==='boss'&&b.hp>0));
     floatPaint(moving,reduced);advanceParticles(moving);inkMotion(moving);
   }
   function dispose(){

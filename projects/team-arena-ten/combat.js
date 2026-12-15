@@ -62,6 +62,28 @@ function entry(box,x,y,z,dx,dy,dz,limit) {
   return start;
 }
 
+// One rounded stroke on the painted silhouette. Segment data is a snapshot of
+// the last displayed pose, in arena coordinates, not a Three.js object. Test
+// the tube AND its caps; a ray parallel to a seam may meet only a cap.
+function strokeEntry(x,y,z,dx,dy,dz,segment) {
+  const [a,b,c,u,v,w,r]=segment;
+  const ex=u-a,ey=v-b,ez=w-c, len2=ex*ex+ey*ey+ez*ez;
+  const ox=x-a,oy=y-b,oz=z-c, q=ox*dx+oy*dy+oz*dz;
+  const p=ox*ex+oy*ey+oz*ez, k=dx*ex+dy*ey+dz*ez;
+  const d2=ox*ox+oy*oy+oz*oz-r*r;
+  const A=len2-k*k, B=len2*q-p*k, C=len2*d2-p*p;
+  let first=Infinity;
+  const disc=B*B-A*C;
+  if(A>1e-10 && disc>=0){
+    const t=(-B-Math.sqrt(disc))/A, along=p+t*k;
+    if(t>0 && along>=0 && along<=len2)first=t;
+  }
+  const disc0=q*q-d2, disc1=(q-k)*(q-k)-(d2-2*p+len2);
+  if(disc0>=0)first=Math.min(first,-q-Math.sqrt(disc0));
+  if(disc1>=0)first=Math.min(first,k-q-Math.sqrt(disc1));
+  return first>0 ? first : Infinity;
+}
+
 // Extra team sign-up pads, authored for the tournament's own ten courses.
 // Replays and solo test courts keep their supplied participant list. No
 // replacement of caller-owned map data and no mid-round appearance.
@@ -114,7 +136,7 @@ export function createArena(level, index=0, opts={}) {
     return {
       x,z,type,index:i,y:baseY,baseY,radius:spec.radius,homeX:x,homeZ:z,
       hp:capacity,maxHp:capacity,windup:0,phase:1,visible:false,
-      lastMark:null,
+      lastMark:null,stagger:0,staggerDuration:0,staggerReady:0,garment:null,
       zoneRadius:spec.zone,flash:0,targetX:x,targetZ:z,
       cooldown:tournament ? (opening?2.35:1.18-floor*.04)+(i*.73%1.65) : (opening?3.05:1.2)+(i*1.141%2.25), duration:1.25,
       chain:0, seen:false, signal:0,
@@ -226,38 +248,89 @@ export function createArena(level, index=0, opts={}) {
     const surface=stop;
     stop=Math.min(kit.reach,stop);
     if (opts.team) {
-      // Score the front of the team's padded shirt, not its surrounding
-      // movement radius. The protected head area is never a scoring surface.
+      // Previously this was one flat bib: visible sleeves, trouser legs and
+      // shoes simply went unacknowledged. Only displayed clothing can tag;
+      // movement radii, face and goggles do not count. A protective contact
+      // also stops a colour dot from scoring on the next player behind it.
       let nearest=stop, mark=null, assisted=null, best=Infinity, distant=false;
+      let shield=null;
       for(const b of bots){
         if(b.hp<=0)continue;
-        const vx=b.x-s.x,vz=b.z-s.z,d=Math.hypot(vx,vz);
+        const vx=b.x-s.x,vz=b.z-s.z,d=Math.hypot(vx,vz),scale=b.scale;
         const f=(vx*dx+vz*dz)/d;
         if(f<=0)continue;
-        const t=(d-.15*b.scale)/f;
-        if(t<=0||t>=surface)continue;
-        const side=(vx*dz-vz*dx)*t/(d*b.scale);
-        const h=(EYE+dy*t-b.y)/b.scale;
-        if(h>.165 || h<-.49)continue;
-        const width=h<-.29 ? .235 : .305;
-        if(t>=nearest){
-          if(t>=kit.reach && Math.abs(side)<=width)distant=true;
+        let t=(d-.15*scale)/f;
+        let side=(vx*dz-vz*dx)*t/(d*scale), h=(EYE+dy*t-b.y)/scale;
+        // Coarse angular rejection only. A sideways stride may project
+        // beyond the torso, even when the centre is hidden by a partition.
+        if(Math.abs(side)>1.35||h>1.25||t<=0)continue;
+        const pose=b.garment;
+        const segments=pose && s.time>=pose.time && s.time-pose.time<.067 ? pose.segments : null;
+        // Test the jersey in its own displayed coordinate system. Running
+        // and reaction poses can offset and rotate it from the course root.
+        // The axes are orthogonal and uniformly scaled, so no matrix
+        // allocation, decomposition or Three.js dependency is necessary.
+        const m=segments&&pose.bib;
+        if(m){
+          const rx=s.x-m[12],ry=EYE-m[13],rz=s.z-m[14],k=scale*scale;
+          const dzLocal=m[8]*dx+m[9]*dy+m[10]*dz;
+          const plane=(.15*k-rx*m[8]-ry*m[9]-rz*m[10])/dzLocal;
+          if(dzLocal<-.18 && plane>0 && Math.abs(plane-t)<.75){
+            t=plane;
+            const x=rx+t*dx,y=ry+t*dy,z=rz+t*dz;
+            side=(m[0]*x+m[1]*y+m[2]*z)/k;
+            h=(m[4]*x+m[5]*y+m[6]*z)/k;
+          }
+        }
+        const lateral=Math.abs(side);
+        let at=Infinity, region='bib', segment=-1, center=false;
+        const width=h<-.29?.228:h>.146?.225:.255;
+        if(h>=-.44 && h<=.19 && lateral<=width){
+          at=t;
+          center=sq(side/.124)+sq((h+.06)/.114)<=1;
+        }
+        if(segments){
+          for(let i=0;i<segments.length;i++){
+            const stroke=segments[i];
+            const entry=strokeEntry(s.x,EYE,s.z,dx,dy,dz,stroke);
+            if(entry<at && entry<surface){
+              at=entry;region=stroke[7];segment=i;center=false;
+            }
+          }
+        }else{
+          // First image or standalone simulation: use two distinct team
+          // socks/shorts, not a box from waist to floor filling the gap.
+          if(h<=.18&&h>=-.25&&lateral>width&&lateral<=.342){
+            region='sleeve';at=t;
+          }else if(h<-.44&&lateral>=.026&&lateral<=.234&&EYE+dy*t>=.012){
+            region=EYE+dy*t<.14*scale?'shoes':'trousers';at=t;
+          }
+        }
+        const protectedTouch=h>.19 && h<=.522 && lateral<=.122;
+        if(protectedTouch && t<at && t<nearest){
+          nearest=t;mark=null;
+          shield={bot:null,x:s.x+t*dx,y:EYE+t*dy,z:s.z+t*dz,reason:'protected'};
           continue;
         }
-        const point={bot:b,x:s.x+t*dx,y:EYE+t*dy,z:s.z+t*dz,bullseye:false};
-        if(Math.abs(side)<=width){
-          point.bullseye=sq(side/.124)+sq((h+.06)/.114)<=1;
-          nearest=t; mark=point;
-        } else if(assist && opts.mobile && opts.assist!==false && b.visible) {
-          const error=(Math.abs(side)-width)/d;
+        if(at<nearest){
+          nearest=at;shield=null;
+          mark={bot:b,x:s.x+at*dx,y:EYE+at*dy,z:s.z+at*dz,bullseye:center,region,segment,bibX:side,bibY:h};
+        }else if(at<surface && at>=kit.reach){
+          distant=true;
+        }else if(assist && opts.mobile && opts.assist!==false && b.visible &&
+            t<stop && lateral>width && h>=-.41 && h<.17){
+          const error=(lateral-width)/d;
           if(error<Math.min(s.aim ? .018 : .030,.28/d)&&error<best) {
-            best=error; assisted=point;
-            point.x=b.x-.15*b.scale*vx/d; point.z=b.z-.15*b.scale*vz/d;
+            const x=b.x-.15*scale*vx/d,z=b.z-.15*scale*vz/d,y=EYE+t*dy;
+            if(segmentClear(s.x,EYE,s.z,x,y,z)){
+              best=error;
+              assisted={bot:b,x,y,z,bullseye:false,region:'bib',segment:-1,bibX:0,bibY:h};
+            }
           }
         }
       }
       const reason=distant?'range':(surface<courtEnd && surface<=kit.reach?'screen':'open');
-      return mark||assisted||{bot:null,x:s.x+dx*stop,y:EYE+dy*stop,z:s.z+dz*stop,reason};
+      return mark||shield||assisted||{bot:null,x:s.x+dx*stop,y:EYE+dy*stop,z:s.z+dz*stop,reason};
     }
     let target=null, nearest=stop, helped=null, helpError=Infinity;
     for (const bot of bots) {
@@ -317,7 +390,7 @@ export function createArena(level, index=0, opts={}) {
       s.pickup=card;best=d;
     }
   }
-  function colorMark({x,y,z,bot:b,bullseye=false},ink,shot) {
+  function colorMark({x,y,z,bot:b,bullseye=false,region='bib',segment=-1,bibX,bibY},ink,shot) {
     if (b && b.hp>0) {
       const beforeHp=b.hp,amount=Math.min(ink,beforeHp);
       b.hp-=amount; b.flash=1; b.seen=true;
@@ -326,11 +399,20 @@ export function createArena(level, index=0, opts={}) {
       bullseye=Boolean(bullseye && !shot.bullseye);
       const bonus=bullseye?35:0,final=b.hp===0;
       if(bullseye) { s.bullseyes++; s.score+=bonus; shot.bullseye=true; }
-      if(opening && !final)b.pauseAtMark=Math.max(b.pauseAtMark,.19);
+      // An actual stop, not just a blink of light. Pause this teammate's
+      // course and signal, not the whole arena. A rapid series still gets
+      // fresh dye and score on every mark without locking a player forever.
+      let staggerDuration=0;
+      if(opts.team && !final && s.time>=b.staggerReady){
+        b.stagger=b.staggerDuration=staggerDuration=b.type==='boss'?.15:bullseye?.26:.22;
+        b.staggerReady=s.time+staggerDuration+(b.type==='boss'?.35:.12);
+        b.jog=0;
+      }
+      if(final){b.stagger=0;b.staggerDuration=0;}
       // Snapshots are scalar values, not references to changing actors. This
       // preserves intermediate feedback even across multiple updates/frame.
       const result=final?'tag':bullseye?'center':'mark';
-      const mark={result,amount,beforeHp,hp:b.hp,maxHp:b.maxHp,final,bullseye,bonus,
+      const mark={result,amount,beforeHp,hp:b.hp,maxHp:b.maxHp,final,bullseye,bonus,region,segment,bibX,bibY,staggerDuration,
         index:b.index,shot:s.shots,time:s.time,until:s.time+1.15,paint:kit.paint,loadout:kit.id};
       b.lastMark=mark;
       emit('hit',x,y,z,b,mark);
@@ -583,7 +665,9 @@ export function createArena(level, index=0, opts={}) {
       if (b.hp<=0) continue;
       b.flash=Math.max(0,b.flash-dt*(opening ? 6.5 : 10));
       const oldX=b.x,oldZ=b.z;
-      choreography(b,dt);
+      const held=b.stagger>0;
+      if(held)b.stagger=Math.max(0,b.stagger-dt);
+      else choreography(b,dt);
       b.jog=dt>0 ? Math.hypot(b.x-oldX,b.z-oldZ)/dt : 0;
       setVisible(b);
       if(opts.team && !b.inView && b.windup>0) {
@@ -591,6 +675,7 @@ export function createArena(level, index=0, opts={}) {
         b.behavior='ready'; active--;
         continue;
       }
+      if(held)continue;
       if (b.windup>0) {
         b.windup+=dt/b.duration;
         if (b.windup>=1) { burst(b); active--; }

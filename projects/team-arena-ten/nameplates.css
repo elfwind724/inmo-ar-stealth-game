@@ -32,3 +32,14 @@
 .ar-nameplate[data-compact] i{height:3px}
 .ar-nameplates[data-reduced] .ar-nameplate s{transition:none}
 @media(prefers-reduced-motion:reduce){.ar-nameplate s{transition:none}}
+
+/* A target's last confirmed tag and its brief stance reset are independent
+   of crosshair feedback for subsequent attempts. */
+.ar-nameplate[data-tag]{--line:#ffe18a;background:#122840;box-shadow:0 0 0 1px #001021,0 2px 8px #ffe18a73}
+.ar-nameplate[data-tag] s{transition:none}
+.ar-nameplate .ar-tag-state{
+  display:block;border-radius:2px;text-align:center;color:#181826;background:#e9f6ff;
+  font:900 10px/12px "PingFang SC","Microsoft YaHei",sans-serif;white-space:nowrap
+}
+.ar-nameplate[data-stagger] .ar-tag-state{background:#ffe06e}
+.ar-nameplate .ar-tag-state[hidden]{display:none}
