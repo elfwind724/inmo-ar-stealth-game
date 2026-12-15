@@ -1,0 +1,20 @@
+.city88{position:fixed;inset:0;z-index:81;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:var(--y) var(--r) var(--b) var(--x);color:#fff1d0;pointer-events:none}
+.city88 button{min-height:42px;padding:5px 12px;color:inherit;background:#214a44;border:1px solid #afc4a8;border-radius:4px;font-size:14px;letter-spacing:.01em}
+.cbTop,.cbCard{width:min(580px,100%);background:#132e2cf0;box-shadow:0 4px 20px #091d225c;border:1px solid #ebd3a69c;border-radius:6px;padding:10px 14px;pointer-events:auto}
+.cbTop,.cbActions,.cbChoices{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.cbName{font:900 clamp(16px,3.5vw,22px) var(--song);letter-spacing:.045em}
+.cbChoices{flex-wrap:wrap;justify-content:flex-start;margin-bottom:7px}
+.cbLine{font-size:13px;color:#f8d58f;line-height:1.4}
+.cbNotice{font:600 17px/1.5 var(--song);margin:3px 0}
+.cbTicket{padding:6px 10px;margin:6px 0;font:700 15px/1.35 var(--song);color:#5d271d;background:#f3dfad;border-inline:3px dotted #734938}
+.city88 .cbSell{flex:1;background:#a73c27;border-color:#e2be76}
+.city88 .cbExit{background:#eee6c4;color:#1f3731;flex:1}
+@media(max-width:540px),(max-height:540px){
+ .cbCard,.cbTop{padding:6px 8px}.city88 button{min-height:39px;padding:4px 7px;font-size:13px}
+ .cbLine{font-size:12px}.cbNotice,.cbTicket{font-size:14px}.cbTicket{padding:4px 6px}.cbChoices{gap:4px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .city88{align-items:flex-start;justify-content:flex-start;gap:6px}
+ .cbTop,.cbCard{width:min(56%,400px)}.cbTop{padding-block:4px}.cbCard{overflow:auto;touch-action:pan-y}
+ .city88 button{min-height:34px}.cbLine{font-size:11px}.cbTicket{font-size:13px}
+}

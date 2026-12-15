@@ -150,8 +150,3 @@ html:has(#panel[open]),body:has(#panel[open]){touch-action:pan-y}
  .guide #map{width:96px}
  .guide .utility{width:116px;margin:0}
 }
-
-.folio a,.hub-journal-back{color:inherit;text-underline-offset:4px;pointer-events:auto}
-.hub-journal-back{display:inline-flex;align-items:center;min-height:44px;margin:5px 14px 3px 0;font-size:14px}
-.folio a:focus-visible,.hub-journal-back:focus-visible{outline:2px solid #dfac62;outline-offset:4px}
-@media(max-height:570px){.folio{display:none}}

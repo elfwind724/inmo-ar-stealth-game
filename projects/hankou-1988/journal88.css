@@ -1,0 +1,75 @@
+/* A cloth-bound pocket ledger, with paper tabs and a little stamped cassette. */
+#journal88Button{display:block;min-height:34px;background:none;color:#ffe0a2;border-top:1px dashed #e7d5a568;font-size:13px;line-height:1.3;letter-spacing:0;margin-top:6px;padding:5px 0 0;white-space:normal;text-align:left}
+#journal88Button::after{content:'  ›';color:#fff5d9;font-size:1.12em}
+#journal88Button[data-low=true]{color:#ffb49a}
+#journal88Button:hover{color:white}
+html:has(#journal88[open]),body:has(#journal88[open]){touch-action:pan-y}
+#journal88{--j-green:#18423c;--j-red:#99371f;--j-line:#3352464d;--j-dim:#536052;--j-pad:clamp(15px,3vw,32px);color:#183b35;background:#ffefd2;border:none;padding:0;width:min(740px,calc(100vw - var(--x) - var(--r)));height:min(660px,calc(100dvh - var(--y) - var(--b)));max-width:100%;max-height:100%;margin:auto;box-shadow:0 16px 60px #081d1ae6;border-radius:3px 9px 9px 3px;overflow:hidden;touch-action:pan-y;font-size:15px}
+#journal88[open]{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:'head head' 'tabs sheet' 'tabs note'}
+#journal88::backdrop{background:#0c2525bd;backdrop-filter:blur(3px)}
+#journal88 button:focus-visible,#journal88 .j88-sheet:focus-visible{outline:3px solid #dc7b37;outline-offset:-4px}
+#journal88 button{border-radius:3px;line-height:1.3;letter-spacing:.015em}
+.j88-head{grid-area:head;padding:10px var(--j-pad);display:flex;align-items:center;gap:12px;color:#ffefcf;background:var(--j-green);border-bottom:3px double #dbc48c}
+.j88-head h2{font-size:24px;letter-spacing:.1em}
+.j88-purse{margin-left:auto;color:#ffdc94;font-weight:700;font-variant-numeric:tabular-nums}
+#journal88 .j88-close{color:inherit;background:transparent;border:1px solid #eadfbe9c;padding:0 13px;min-height:40px}
+.j88-tabs{grid-area:tabs;display:flex;flex-direction:column;align-items:stretch;gap:6px;background:repeating-linear-gradient(95deg,#151c180c 0 1px,transparent 1px 3px),#1b423d;padding:18px 0 18px 12px;overflow-y:auto;touch-action:pan-y}
+#journal88 .j88-tab{background:transparent;color:#f7e5bb;border-radius:5px 0 0 5px;flex:none;min-height:48px;font-size:16px;letter-spacing:.09em}
+#journal88 .j88-tab:hover{background:#315d54}
+#journal88 .j88-tab[aria-pressed=true]{background:#ffefd2;color:var(--j-red);box-shadow:inset 4px 0 var(--j-red);font-weight:900}
+#journal88 .j88-sheet{grid-area:sheet;overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y;padding:18px var(--j-pad) 26px;scrollbar-color:#b39d71 transparent;background:radial-gradient(#86683016 .7px,transparent .9px) 0 0/5px 5px,linear-gradient(90deg,#866c4119,transparent 12px);line-height:1.5;overflow-wrap:anywhere}
+.j88-sheet p{font-size:14px;line-height:1.58;margin:4px 0 0;color:var(--j-dim)}
+.j88-sheet .j88-hint{font-size:14px;margin-bottom:12px}
+.j88-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:22px;color:var(--j-red);padding:2px 0 8px;border-bottom:2px solid #17443b}
+.j88-heading:not(:first-child){margin-top:18px}
+.j88-heading small{font:700 14px/1.45 sans-serif;color:var(--j-green);letter-spacing:.035em}
+.j88-identity{display:flex;align-items:center;gap:24px;border-bottom:1px dashed var(--j-line);padding-bottom:12px;margin-bottom:14px}
+.j88-bio h3{font-size:28px;line-height:1.35}
+.j88-bio strong{font-size:14px;color:var(--j-red)}
+.j88-tape{position:relative;transform:rotate(6deg);flex:0 0 102px;aspect-ratio:1.57;background:var(--j-green);border-radius:5px;border:2px solid var(--j-green);box-shadow:0 3px 4px #40290040;color:#fff2d3;text-align:center;line-height:1}
+.j88-tape:before{position:absolute;content:'';inset:4px 4px 11px;border:1px solid #f1cb86;background:linear-gradient(#ad462d 0 38%,#efd69b 38%);border-radius:4px}
+.j88-tape span{position:relative;top:5px;font:700 11px var(--song);letter-spacing:.08em}
+.j88-tape i{position:absolute;top:42%;height:29%;left:17%;right:17%;background:radial-gradient(circle at 13% 50%,#315850 2px,#fee2a2 2.5px 5px,transparent 5.5px),radial-gradient(circle at 87% 50%,#315850 2px,#fee2a2 2.5px 5px,transparent 5.5px),#243732;border-radius:10px}
+.j88-meter{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;font-size:14px;margin:10px 0;line-height:1.35;font-weight:700;font-variant-numeric:tabular-nums}
+.j88-meter b{min-width:72px;text-align:right}
+.j88-meter progress{width:100%;height:9px;border:none;background:#e1d2b0;accent-color:#256458;appearance:none}
+.j88-meter progress::-webkit-progress-bar{background:#e1d2b0}
+.j88-meter progress::-webkit-progress-value{background:#256458}
+.j88-meter progress::-moz-progress-bar{background:#256458}
+.j88-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px dashed var(--j-line)}
+.j88-row[data-found=false] h4{color:var(--j-dim)}
+.j88-row h4{margin:0;font:900 18px/1.4 var(--song);letter-spacing:.03em;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.j88-tag{display:inline-block;padding:1px 5px;border:1px solid #a04436aa;border-radius:2px;color:var(--j-red);font:650 12px/1.4 sans-serif;letter-spacing:.03em}
+.j88-sheet .j88-reward{font-size:14px;color:var(--j-red);margin-top:-5px;padding-bottom:9px}
+#journal88 .j88-do{padding:5px 10px;min-height:42px;min-width:78px;background:var(--j-green);color:#fff0d2}
+#journal88 .j88-do:disabled{opacity:1;background:#e1d2b3;color:#645942;cursor:default}
+#journal88 .j88-do:hover:not(:disabled),#journal88 .j88-close:hover{background:var(--j-red)}
+.j88-record{display:grid;grid-template-columns:repeat(4,1fr);color:var(--j-dim);margin-top:14px;text-align:center;font-size:13px}
+.j88-record span+span{border-left:1px dashed var(--j-line)}
+.j88-record b{display:block;color:var(--j-green);font-size:20px}
+.j88-note{grid-area:note;padding:10px var(--j-pad);font-size:14px;background:#f0dbb4;color:#74331e;font-weight:650;max-height:16dvh;overflow:auto;touch-action:pan-y;line-height:1.4}
+@media(max-width:600px){
+ #journal88[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:'head' 'tabs' 'sheet' 'note'}
+ #journal88Button{font-size:12px;min-height:31px;margin-top:3px;padding:3px 0 0}
+ .j88-head{padding:9px 12px;gap:7px}
+ .j88-head h2{font-size:19px;letter-spacing:0}
+ .j88-purse{font-size:13px}
+ #journal88 .j88-close{padding:0 8px;font-size:14px}
+ .j88-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0;gap:0;background:#f0dbb4}
+ #journal88 .j88-tab{min-height:44px;font-size:14px;letter-spacing:0;color:var(--j-green);border-radius:0}
+ #journal88 .j88-tab[aria-pressed=true]{box-shadow:inset 0 3px var(--j-red)}
+ #journal88 .j88-tab:hover:not([aria-pressed=true]){background:#e6ca97}
+ .j88-identity{gap:13px}.j88-tape{flex-basis:81px}.j88-tape span{font-size:9px;top:1px}
+ .j88-row{gap:8px}.j88-row h4{font-size:17px}
+ #journal88 .j88-do{min-width:69px;padding:4px 7px;font-size:14px}
+ #journal88 .j88-sheet{padding:14px var(--j-pad)}
+}
+@media(max-width:370px){
+ .j88-tape{display:none}.j88-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.j88-head{gap:4px}.j88-head h2{font-size:17px}.j88-purse{font-size:12px}
+}
+@media(max-height:480px) and (min-width:601px){
+ #journal88[open]{grid-template-columns:84px minmax(0,1fr)}
+ .j88-head{padding:4px 15px}.j88-head h2{font-size:19px}.j88-note{padding:5px 15px}
+ .j88-tabs{padding:4px 0 4px 4px;gap:0}#journal88 .j88-tab{min-height:36px;font-size:14px}
+ #journal88 .j88-sheet{padding:10px 16px}
+}

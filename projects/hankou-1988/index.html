@@ -3,11 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#142f2d">
-<title>汉口·一九八八｜一网兜汽水</title>
-<meta name="description" content="逛一段八十年代的汉口老街，骑车、打珠子，在民生路码头看江雪。">
+<meta name="theme-color" content="#142522">
+<title>汉口·一九八八｜第一章：磁带的另一面</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./marbles.css">
+<link rel="stylesheet" href="./journal88.css">
+<link rel="stylesheet" href="./city88.css">
+<link rel="stylesheet" href="./story88.css">
+<link rel="stylesheet" href="./title88.css">
 </head>
 <body>
 <main id="view" aria-label="老汉口三维街景，拖动转动视角"></main>
@@ -15,8 +18,9 @@
   <div class="cover">
     <div class="issue"><i aria-hidden="true"></i> 武汉市 <b></b> 盛夏 <b></b> 1988</div>
     <h1 id="name" aria-label="汉口·一九八八"><span>汉口</span><strong>一九八八</strong></h1>
-    <p class="story">一网兜汽水，半个汉口的夏天。</p>
+    <p class="story">第一章 · 磁带的另一面</p>
   </div>
+  <p class="movie88">江风一吹，磁带还在转。</p>
   <div class="boarding">
     <button id="start" type="button" disabled aria-busy="true"><span id="startLabel">街景准备中</span><i aria-hidden="true"></i>
       <svg viewBox="0 0 68 44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -25,10 +29,10 @@
         <circle cx="32" cy="29" r="2.4"/>
       </svg>
     </button>
-    <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button></div>
+    <div class="side-trials"><button id="winterTour" type="button" disabled>民生路码头 · 看江雪</button><button id="courtyardTour" type="button" disabled>台北一村 · 打珠子</button><button id="busTour88" type="button" disabled>台北一村 · 试坐公汽</button></div>
     <div class="firsttip"><span class="desktop">按住方向键移动，拖动画面转身</span><span class="mobile">左手移动，右手拖动画面转身</span></div>
   </div>
-  <div class="folio"><span>江城旧事</span><i></i><a href="/" aria-label="返回 Yiage 项目集">项目集首页 ↗</a></div>
+  <div class="folio" aria-hidden="true"><span>武汉 · 汉口</span><i></i><a href="/" aria-label="返回 Yiage 项目集">项目集首页</a></div>
 </section>
 <section id="hud" aria-label="游戏控制" hidden>
   <div id="goal">
@@ -64,7 +68,8 @@
       <p class="mobile">左手拖动摇杆，右手划动街景转身。走近街坊点「互动」，也可以骑车逛一圈。右上角可以切换天气、第一／第三人称，也可以分别关闭对白和配乐。</p>
     </div>
     <div id="history"></div>
-    <a class="hub-journal-back" href="/">← 返回项目集首页</a>
+    <a class="hub-journal-back" href="/">返回项目集首页</a>
+    <button type="button" id="titleBack88">回到游戏菜单</button>
     <button type="button" id="reset">重新开始</button>
   </div>
 </dialog>
@@ -87,6 +92,17 @@
    <button id="marbleShot" type="button">弹出去</button>
  </div>
  <p class="marble-help">按住白珠往后拉，松手出珠。虚线瞄准，金线蓄力；彩珠出圈得分。</p>
+</dialog>
+<dialog id="story88" class="sheet88" aria-labelledby="story88Title">
+ <header><small id="story88Kicker">第一章 · 磁带的另一面</small><h2 id="story88Title"></h2></header>
+ <div class="speech88" aria-live="polite"><strong id="story88Speaker"></strong><p id="story88Text"></p></div>
+ <footer><span id="story88Num"></span><button id="story88Next" type="button">下一句</button></footer>
+</dialog>
+<dialog id="noodle88" class="sheet88" aria-labelledby="noodle88Title">
+ <header><small>街坊小游戏 · 早点摊</small><h2 id="noodle88Title">拌一碗热干面</h2></header>
+ <div class="speech88"><small class="noodleRound88"></small><strong class="noodleGuest88"></strong><p class="noodleWords88"></p></div>
+ <div class="toppings88" aria-label="添加配料"></div><p class="noodleResult88" role="status"></p>
+ <footer><button class="noodleExit88" type="button">回街上</button><button class="serve88" type="button">把面端过去</button></footer>
 </dialog>
 <script type="module" src="./game.js"></script>
 </body>

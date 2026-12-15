@@ -1,0 +1,84 @@
+/* 汉口 · 第一面 | four-colour illustrated record sleeve */
+#title {
+ --coal:#112d2e; --print:#a93220; --leaf:#fce4ae;
+ padding:max(5.8dvh,var(--y)) var(--r) max(5.4dvh,var(--b)) max(7vw,calc(var(--x) + 14px));
+ background:#f3dfad; color:var(--coal); justify-content:flex-start;
+ overflow:auto; touch-action:pan-y; scrollbar-width:thin;
+}
+#title:before {
+ inset:0; background:url(./title88.svg) no-repeat center / 100% 100%;
+ opacity:1; mask-image:none; -webkit-mask-image:none;
+}
+#title:after {
+ content:""; position:absolute; z-index:3; inset:clamp(7px,1.1vw,18px); pointer-events:none;
+ outline:1px solid #f6df9e9c; border:1px solid #212f253d; box-shadow:0 0 0 22px #a07b4510;
+}
+#title .cover,#title .boarding,#title .movie88 {flex:none}
+#title .issue {font:800 clamp(12px,min(1.25vw,2vh),18px)/1.4 var(--song);letter-spacing:.19em;gap:.86em;text-shadow:none;color:var(--coal)}
+#title .issue i {width:2.2em;height:1.36em;border:2px solid;transform:rotate(-4deg);border-radius:2px;position:relative;background:linear-gradient(currentColor 0 0) center/80% 42% no-repeat}
+#title .issue i:after {content:"";position:absolute;inset:0;background:radial-gradient(circle at 32% 50%,var(--leaf) 0 10%,transparent 12%),radial-gradient(circle at 68% 50%,var(--leaf) 0 10%,transparent 12%)}
+#title #name {margin:2.8dvh 0 0 -.02em;transform:skew(-8deg) rotate(-4deg);transform-origin:0 100%;font-family:"STKaiti","KaiTi","Kaiti SC",var(--song);color:var(--coal);text-shadow:.025em .025em #fbe5b0,.045em .042em #af3d25;font-size:clamp(68px,min(13.5vw,19dvh),214px)}
+#title #name span {font-size:1em;line-height:1.03;letter-spacing:-.06em;-webkit-text-stroke:.029em}
+#title #name strong {font-family:var(--song);margin:.08em 0 0 -.015em;padding:0 .05em;font-size:.443em;color:var(--print);line-height:1.12;letter-spacing:.09em;text-shadow:.028em .028em #ffe9b8,.05em .05em #172e2b;-webkit-text-stroke:.019em}
+#title .story {margin:1.85dvh 0 0;display:inline-block;color:var(--coal);text-shadow:none;border-block:1px solid currentColor;padding:.28em .2em .32em;font:900 clamp(16px,min(2vw,3.15dvh),33px)/1.22 var(--song);letter-spacing:.14em}
+#title .movie88 {margin:1.4dvh 0 0;color:#563728;font:700 clamp(13px,min(1.3vw,2.2dvh),20px)/1.4 var(--song);letter-spacing:.16em}
+#title .boarding {margin-top:auto;display:flex;flex-direction:column;gap:clamp(11px,1.8dvh,25px);width:clamp(320px,34vw,534px);max-width:100%;padding-top:14px}
+#title #start {width:100%;height:clamp(51px,8.1dvh,84px);transform:none;background:#af331e;box-shadow:4px 5px 0 var(--coal);border:2px solid #ffdfa3;color:#ffebbf;transition:background .17s,transform .17s}
+#title #start:hover:not(:disabled),#title #start:focus-visible {background:#ce401f;transform:translateX(4px)}
+#title #start:active:not(:disabled){transform:translate(2px,3px)}
+#title #start:disabled {opacity:1;background:#713627;padding:0 5px}
+#title #start span {font:900 clamp(20px,min(2.4vw,3.65dvh),37px)/1.1 var(--song);letter-spacing:.22em}
+#title #start svg {margin:0 6%;height:72%;width:14%}
+#title .side-trials,#title .filmstrip {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+#title .side-trials button,#title .filmstrip :is(a,button) {
+ display:flex;justify-content:center;align-items:center;width:100%;margin:0;min-height:50px;
+ font:750 clamp(13px,1.15vw,17px)/1.45 var(--song);letter-spacing:.025em;
+ padding:.44em .44em;background:#143434;color:#ffe6ac;
+ white-space:normal;text-wrap:balance;border:1px solid #ffe6ada8;box-shadow:none;
+}
+#title .side-trials button:is(:hover,:focus-visible),#title .filmstrip :is(a,button):is(:hover,:focus-visible){color:var(--coal);background:#f7d194}
+#title .firsttip {padding:0;font-size:clamp(12px,1.07vw,16px);color:#ffe6b8;letter-spacing:.07em;text-shadow:0 1px 3px #092724}
+#title .folio {top:max(5.4dvh,var(--y));bottom:auto;right:max(5vw,var(--r));font:700 clamp(12px,1vw,16px)/1.1 var(--song);letter-spacing:.16em;color:var(--coal);text-shadow:0 0 4px var(--leaf);gap:.9em}
+#title .folio i {width:3em}
+#title .filmstrip:empty {display:none}
+#title .filmstrip {grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+@media (min-aspect-ratio:2/1) {
+ #title:before {background-size:90% 100%;background-position:right}
+ #title {background:linear-gradient(#f4dfad,#ffe8b3 42%,#f6ac62 54.5%,#45756d 54.5%,#122b2d 76%)}
+}
+@media (max-height:620px) and (orientation:landscape) {
+ #title {padding-top:max(4.6dvh,var(--y));padding-bottom:max(4.4dvh,var(--b));padding-left:max(5.5vw,var(--x))}
+ #title .issue{font-size:12px}
+ #title .movie88,#title .firsttip{display:none}
+ #title #name {font-size:min(12vw,18dvh);margin-top:2.8dvh}
+ #title .story {margin-top:1.15dvh;font-size:clamp(14px,3.65dvh,21px)}
+ #title .boarding{gap:10px;width:min(43vw,400px);padding-top:8px}
+ #title #start{height:clamp(39px,11.5dvh,58px)}
+ #title #start span{font-size:clamp(17px,5dvh,23px)}
+ #title .side-trials button{font-size:12px;min-height:42px;padding:4px 3px;letter-spacing:0}
+}
+@media (max-aspect-ratio:1/1) {
+ #title {align-items:center;text-align:center;padding:max(4.8dvh,var(--y)) max(6vw,var(--r)) max(4.6dvh,var(--b)) max(6vw,var(--x));background:linear-gradient(#f4dfad 20%,#f8d799 44%,#122b2d 67%);color:var(--coal)}
+ #title:before {
+  inset:19% 0 auto;height:60%;
+  background-position:87% center;background-size:max(100%,93dvh) 100%;
+  mask-image:linear-gradient(transparent,#000 10% 84%,transparent);
+  -webkit-mask-image:linear-gradient(transparent,#000 10% 84%,transparent)
+ }
+ #title .cover {display:flex;flex-direction:column;align-items:center;gap:1.35dvh}
+ #title .issue {font-size:clamp(12px,1.8dvh,16px)}
+ #title #name {display:flex;align-items:baseline;font-size:min(22vw,10.6dvh);margin:0;transform:skew(-6deg) rotate(-3deg);transform-origin:center}
+ #title #name strong{margin:0 0 0 .18em;font-size:.48em;letter-spacing:.01em}
+ #title .story {margin:0;font-size:clamp(15px,2.3dvh,23px);padding:.22em .3em}
+ #title .movie88,#title .folio {display:none}
+ #title .boarding {width:min(100%,500px);gap:clamp(10px,1.9dvh,18px)}
+ #title #start {height:clamp(48px,7.4dvh,72px)}
+ #title #start span{font-size:clamp(20px,3.4dvh,31px)}
+ #title .firsttip{font-size:clamp(12px,1.85dvh,16px)}
+ #title .side-trials button {padding:.45em .25em;font-size:clamp(12px,3.6vw,16px)}
+}
+@media(max-height:680px) and (orientation:portrait){#title .firsttip {display:none}}
+@media (prefers-reduced-motion:reduce) {#title .cover,#title .boarding,#title button {animation:none;transition:none}}
+
+
+#title .folio a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.26em}

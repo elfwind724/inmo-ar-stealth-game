@@ -1,0 +1,18 @@
+.movie88{margin:8px 0 0;color:#edd4ae;font:600 15px/1.45 var(--song);letter-spacing:.16em}
+.sheet88{border:1px solid #efdbac;background:#f1e2bc;color:#1c3129;max-width:calc(100vw - 28px);max-height:calc(100dvh - 22px);width:540px;padding:0;box-shadow:0 15px 70px #071511ba;overflow:auto;touch-action:pan-y}
+.sheet88::backdrop{background:#0c1915ad;backdrop-filter:blur(2px)}
+.sheet88 header{padding:18px 24px 15px;background:#903825;color:#fff0d3;border-bottom:3px double #f0b670}
+.sheet88 header small,.sheet88 .speech88 small{display:block;font-size:.85rem;letter-spacing:.16em;margin-bottom:.35rem}
+.sheet88 h2{font-size:clamp(1.32rem,4vw,2rem)}
+.sheet88 .speech88{padding:18px 24px 10px}
+.sheet88 .speech88 strong{display:block;color:#87351e;font:900 1.08rem var(--song)}
+.sheet88 .speech88 p{margin:.65em 0 0;line-height:1.65;font-size:clamp(1.08rem,3vw,1.32rem);min-height:2.6em}
+.sheet88 footer{display:flex;align-items:center;justify-content:space-between;padding:12px 24px 18px;border-top:1px dashed #583b3450;gap:10px}
+.sheet88 button{background:#25493b;color:#fff5d7;border:1px solid #25493b;padding:9px 14px;min-height:42px;white-space:normal}
+.sheet88 button:hover,.sheet88 button:focus-visible,.sheet88 button[aria-pressed=true]{background:#a33722;border-color:#a33722}
+#story88Num{font-variant-numeric:tabular-nums;font-size:.9rem;letter-spacing:.08em}
+.toppings88{display:flex;flex-wrap:wrap;gap:6px;padding:2px 24px 0}
+.noodleResult88{margin:8px 24px 13px;min-height:2.2em;color:#584938;font-size:.9rem}
+#titleBack88{margin-block:.6rem;margin-right:.7rem;background:#274337;color:#fff1d0;padding:10px}
+
+.hub-journal-back{display:inline-block;margin:.45em .75em .45em 0;font-size:.95rem}
