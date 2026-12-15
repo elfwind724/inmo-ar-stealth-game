@@ -149,3 +149,6 @@ for (const project of projects) {
 }
 
 console.log(`Built the Yiage project hub and ${projects.length} independent project pages.`);
+
+// Unlisted prototype: a shareable route without adding a project-hub card.
+await buildStaticProject({id:'cart-no-flip',source:'projects/cart-no-flip'},path.join(publish,'cart-no-flip'));
