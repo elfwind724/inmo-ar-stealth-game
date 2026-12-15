@@ -116,3 +116,23 @@ test('the Hankou page keeps nested modules, games and sound local to its route',
   assert.equal(voice.length, 8);
   for (const slug of voice) await assertPublishedReference(`./audio/${slug}.mp3`, projectPath);
 });
+
+test('the AR arena publishes only its local game and all render/input modules', async () => {
+  const route = '/team-arena-ten/';
+  await assertPublishedReference('./icon.svg', route);
+  const modules = ['game.js', 'world.js', 'combat.js', 'input.js', 'ui.js', 'fx.js', 'bubbles.js'];
+  for (const file of modules) {
+    await assertPublishedReference('./' + file, route);
+    const source = await fs.readFile(path.join(output, 'team-arena-ten', file), 'utf8');
+    for (const m of source.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)) {
+      if (!m[1].startsWith('.')) continue;
+      await assertPublishedReference(m[1], route + file);
+    }
+  }
+  await assertPublishedReference('./vendor/three.module.js', route);
+  await assertPublishedReference('./vendor/THREE-LICENSE.txt', route);
+  const html = await fs.readFile(path.join(output, 'team-arena-ten/index.html'), 'utf8');
+  assert.match(html, /<title>团建协议/);
+  assert.doesNotMatch(html, /chatgpt\.site|signin-with-chatgpt/);
+  assert.ok(!(await fs.readdir(path.join(output, 'team-arena-ten'))).some(name => /^(?:qa|test|check|\.openai)/.test(name)));
+});

@@ -36,5 +36,15 @@
     "image": "/portal-assets/hankou-1988.svg",
     "action": "上街去",
     "source": "projects/hankou-1988"
+  },
+  {
+    "id": "team-arena-ten",
+    "title": "团建协议：十层挑战",
+    "description": "穿过十层原创办公场景，用 AR 玩具挑战虚拟守卫。支持键鼠和手机。",
+    "category": "game",
+    "path": "/team-arena-ten/",
+    "image": "/portal-assets/team-arena-ten.webp",
+    "action": "进入团建赛",
+    "source": "projects/team-arena-ten"
   }
 ]

@@ -1,0 +1,205 @@
+import * as THREE from './vendor/three.module.js';
+import {createInput} from './input.js';
+import {LEVELS,buildWorld} from './world.js';
+import {createArena} from './combat.js';
+import {createUI} from './ui.js';
+import {createFX} from './fx.js';
+import {createBubbles} from './bubbles.js';
+
+const root=document.querySelector('#app'),canvas=document.querySelector('#game'),boot=document.querySelector('#boot');
+const KEY='team-arena-ten.v1';
+const emptyRun=()=>({checkpoint:0, elapsed:0, hits:0, shots:0, best:0, last:0, finished:0, sensitivity:1, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, sound:true});
+let storageOK=true;
+function load(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(KEY)||'{}');
+    const d=emptyRun();
+    if(saved && typeof saved==='object'){
+      for(const k of ['elapsed','hits','shots','best','last','finished'])if(Number.isFinite(saved[k])&&saved[k]>=0)d[k]=saved[k];
+      if(Number.isInteger(saved.checkpoint)&&saved.checkpoint>=0&&saved.checkpoint<=10)d.checkpoint=saved.checkpoint;
+      if(Number.isFinite(saved.sensitivity))d.sensitivity=Math.max(.35,Math.min(2,saved.sensitivity));
+      if(typeof saved.sound==='boolean')d.sound=saved.sound;
+      if(typeof saved.reducedMotion==='boolean')d.reducedMotion=saved.reducedMotion;
+    }
+    return d;
+  }catch{return emptyRun();}
+}
+const save=load();
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch{storageOK=false;}}
+let mode='title',arena=null,world=null,fx=null,renderer=null,floor=0,lastFrame=0,runStart=0;
+let hasLock=false,lastFeedback='',feedbackUntil=0,currentPulse=0,won=false,worldCleared=false;
+let contextLost=false,needsFrame=true;
+const opts={sensitivity:save.sensitivity,mobile:matchMedia('(pointer: coarse)').matches,aspect:1,fov:70};
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(72,1,.045,95);
+camera.rotation.order='YXZ';
+scene.add(camera);
+const bubbles=createBubbles(THREE,root,camera);
+const ui=createUI(root,{start,resume,next,retry,title,settings});
+const input=createInput(canvas,root,{isActive:()=>mode==='playing'});
+boot?.remove();
+
+function settings(changes){
+  if(Number.isFinite(changes?.sensitivity))opts.sensitivity=save.sensitivity=Math.max(.35,Math.min(2,changes.sensitivity));
+  if(typeof changes?.reducedMotion==='boolean')save.reducedMotion=changes.reducedMotion;
+  if(typeof changes?.sound==='boolean'){save.sound=changes.sound;fx?.soundOn(save.sound);if(save.sound)fx?.unlock();}
+  persist();
+}
+function boot3D(){
+  if(renderer)return true;
+  try{
+    renderer=new THREE.WebGLRenderer({canvas,antialias:!opts.mobile,powerPreference:'high-performance',alpha:false});
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.24;
+    fx=createFX(THREE,scene,camera);
+    fx.soundOn(save.sound);
+    resize();
+    return true;
+  }catch(e){
+    fx?.dispose?.();renderer?.dispose?.();fx=null;renderer=null;
+    console.error(e);setMode('error','此浏览器无法开启 WebGL。请用支持硬件加速的浏览器重新打开。');
+    return false;
+  }
+}
+function resize(){
+  if(!renderer)return;
+  const rect=root.getBoundingClientRect();
+  const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
+  const cap=opts.mobile?1.55:1.65;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,cap,Math.sqrt(2400000/(w*h))));
+  renderer.setSize(w,h,false);needsFrame=true;
+  opts.aspect=camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize,{passive:true});
+function isTouch(){return root.dataset.input==='touch'||(root.dataset.input!=='mouse'&&opts.mobile);}
+function snapshot(extra={}){
+  const s=arena?.state,level=LEVELS[floor];
+  const boss=s?.bots.find(b=>b.type==='boss'&&b.hp>0);
+  const angle=s?Math.atan2(level.exit[0]-s.x,s.z-level.exit[1])+s.yaw:0;
+  const bearing=Math.atan2(Math.sin(angle),Math.cos(angle));
+  const lastBot=s?.remaining===1?s.bots.find(b=>b.hp>0):null;
+  const targetAngle=lastBot?Math.atan2(lastBot.x-s.x,s.z-lastBot.z)+s.yaw:0;
+  const targetBearing=lastBot?Math.atan2(Math.sin(targetAngle),Math.cos(targetAngle)):null;
+  const targetDistance=lastBot?Math.hypot(lastBot.x-s.x,lastBot.z-s.z):null;
+  const threat=Boolean(s?.bots.some(b=>b.hp>0&&b.windup>.14&&b.zoneRadius>0&&Number.isFinite(b.targetX)&&Math.hypot(s.x-b.targetX,s.z-b.targetZ)<b.zoneRadius));
+  return {
+    floor:floor+1,name:level.name,brief:level.brief,nextName:LEVELS[floor+1]?.name,nextBrief:LEVELS[floor+1]?.brief,health:s?.health??100,energy:s?.energy??18,
+    capacity:s?.capacity??18,charging:Boolean(s?.charging),chargeProgress:s?.charging?1-s.charging/(s.chargeDuration||1.05):0,
+    remaining:s?.remaining??level.bots.length,cleared:s?.cleared??false,aim:s?.aim??false,
+    nearExit:Boolean(s?.atExit??(s&&Math.hypot(s.x-level.exit[0],s.z-level.exit[1])<2.2)),
+    bossHp:boss?.hp??0,bossMaxHp:boss?.maxHp??0,bossPhase:boss?.phase??0,bearing,threat,targetBearing,targetDistance,
+    mobile:isTouch(),time:mode==='victory'?runStart+(s?.time??0):(s?.time??0),elapsed:runStart+(s?.time??0),
+    checkpoint:save.checkpoint,best:save.best,feedback:performance.now()<feedbackUntil?lastFeedback:'',
+    sensitivity:save.sensitivity,reducedMotion:save.reducedMotion,sound:save.sound,
+    totalShots:save.shots+(mode==='lift'?0:(s?.shots??0)),totalHits:save.hits+(mode==='lift'?0:(s?.hits??0)),
+    onTarget:Boolean(s?.onTarget),combo:s?.combo??0,storageOK,...extra
+  };
+}
+function setMode(nextMode,error){
+  mode=nextMode;
+  root.dataset.gameMode=nextMode;needsFrame=true;
+  if(nextMode!=='playing'){input.reset();input.unlock();}
+  ui.show(nextMode,snapshot(error?{error,feedback:error}:undefined));
+}
+function entry(f){
+  if(contextLost){setMode('error','图形连接中断，请刷新此页面。');return;}
+  opts.fov=70;floor=f;arena=createArena(LEVELS[floor],floor,opts);
+  if(world)world();
+  world=buildWorld(THREE,scene,LEVELS[floor],floor);
+  worldCleared=false;
+  bubbles.reset();
+  fx.reset(arena.state);
+  lastFeedback=runStart===0?'虚拟守卫 · 瞄准核心，命中得分':'';feedbackUntil=performance.now()+3300;currentPulse=0;delete root.dataset.impact;
+  camera.fov=70; camera.updateProjectionMatrix();
+  cameraPose(arena.state,0);
+  setMode('playing');
+  fx.unlock();
+  if(!isTouch())input.lock();
+}
+function start(resumeSaved=false){
+  if(!boot3D())return;
+  if(!resumeSaved||!save.checkpoint){
+    save.checkpoint=1;save.elapsed=0;save.hits=0;save.shots=0;persist();
+  }
+  runStart=save.elapsed;won=false;
+  entry(save.checkpoint-1);
+}
+function retry(){if(renderer)entry(floor);}
+function resume(){
+  if(!arena||contextLost)return;
+  setMode('playing');fx?.unlock();
+  if(!isTouch())input.lock();
+}
+function title(){setMode('title');}
+function next(){
+  if(mode!=='lift'||floor>=9||!arena?.state.cleared)return;
+  runStart=save.elapsed;entry(floor+1);
+}
+function transition(){
+  if(mode!=='playing'||won)return;
+  const s=arena.state,elapsed=runStart+s.time;
+  if(floor===9){
+    save.checkpoint=0;save.elapsed=0;save.last=elapsed;save.finished+=1;
+    if(!save.best||elapsed<save.best)save.best=elapsed;
+    won=true;persist();setMode('victory');
+  }else{
+    // Change checkpoint only when the player uses the unlocked elevator.
+    save.checkpoint=floor+2;save.elapsed=elapsed;save.hits+=s.hits??0;save.shots+=s.shots??0;persist();
+    setMode('lift');
+  }
+}
+function cameraPose(s,dt){
+  camera.position.set(s.x,1.65,s.z);
+  camera.rotation.set(s.pitch,s.yaw,0,'YXZ');
+  // Keep the horizon level. Aim is a gentle optical crop, not a camera lurch.
+  const medium=70,focus=52,target=s.aim?focus:medium;
+  const base=camera.aspect<1?target+5:target;
+  const desired=save.reducedMotion?base:THREE.MathUtils.lerp(camera.fov,base,1-Math.exp(-dt*13));
+  if(Math.abs(desired-camera.fov)>.018){camera.fov=desired;camera.updateProjectionMatrix();}
+  opts.fov=camera.fov;
+}
+function feedback(s){
+  for(const e of s.events){
+    const p=e.type;
+    const msg=p==='clear'?'本层通过 · 前往电梯前的绿色地垫':p==='down'?'守卫已离线':p==='charge'?'能量补充中':p==='hurt'?'护盾受损':p==='hit'?'命中':'';
+    if(msg){lastFeedback=msg;feedbackUntil=performance.now()+(p==='clear'?3600:680);}
+    // These data flags only drive CSS game feedback and never intercept input.
+    if(p==='hit'||p==='down'||p==='hurt')root.dataset.impact=p;
+    if(p==='hit'||p==='down'||p==='hurt')currentPulse=performance.now()+130;
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')setMode('pause');});
+window.addEventListener('blur',()=>{if(mode==='playing'&&!isTouch())setMode('pause');});
+document.addEventListener('pointerlockchange',()=>{
+  const now=document.pointerLockElement===canvas;
+  if(hasLock&&!now&&mode==='playing')setMode('pause');
+  hasLock=now;
+});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;setMode('error','图形连接中断，请刷新页面。当前层的检查点已保留。');});
+canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;setMode('title');});
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.045,Math.max(.001,(t-(lastFrame||t-16.67))/1000));lastFrame=t;
+  if(!renderer||!arena||contextLost)return;
+  if(mode==='playing'){
+    const moves=input.read();
+    if(moves.pause){setMode('pause');return;}
+    opts.mobile=isTouch();
+    arena.step(dt,moves);
+    const s=arena.state;
+    cameraPose(s,dt);
+    feedback(s);
+    if(currentPulse&&t>=currentPulse){delete root.dataset.impact;currentPulse=0;}
+    if(s.cleared!==worldCleared){worldCleared=s.cleared;world?.setUnlocked?.(worldCleared);}
+    world?.update?.(s.time,save.reducedMotion);
+    fx.update(dt,s,moves,{reducedMotion:save.reducedMotion,mobile:opts.mobile});
+    bubbles.update(s,{mobile:opts.mobile});
+    if(s.dead){setMode('failed');}
+    else if(s.events.some(e=>e.type==='exit'))transition();
+    if(mode==='playing')ui.update(snapshot());
+  }
+  if(mode!=='title'&&(mode==='playing'||needsFrame)){renderer.render(scene,camera);needsFrame=false;}
+}
+setMode('title');
+requestAnimationFrame(loop);

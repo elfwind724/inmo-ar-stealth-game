@@ -1,0 +1,389 @@
+// Deterministic, renderer-independent rules for the virtual signal-tag arenas.
+// World coordinates: +Y up, heading 0 faces -Z; all durations are in seconds.
+const EYE = 1.65;
+const PLAYER_RADIUS = .38;
+const EXIT_RADIUS = 2.2;
+const TYPES = {
+  //                  height    radius  stability   sweep  zone   points
+  scout:  {y: 1.45, radius: .55, hp: 2, motion: 1.48, zone: 1.20, value: 110},
+  sentry: {y: 1.65, radius: .62, hp: 3, motion: 0.00, zone: 1.42, value: 155},
+  guard:  {y: 1.40, radius: .68, hp: 5, motion: 0.74, zone: 1.70, value: 220},
+  boss:   {y: 1.85, radius:1.14, hp:27, motion: 1.10, zone: 1.90, value:1100}
+};
+const clamp = (a,b,c) => Math.max(b,Math.min(a,c));
+const number = (v,fallback=0) => Number.isFinite(v) ? v : fallback;
+const sq = v=>v*v;
+const flatSq = (x,z,p) => sq(x-p.x)+sq(z-p.z);
+
+// Exact entry point of a ray through a rectangular display column. Handles
+// parallel rays explicitly, including rays aligned exactly with an edge.
+function entry(box,x,y,z,dx,dy,dz,limit) {
+  let start = 0, end = limit, a, b;
+  if (Math.abs(dx)<1e-9) {
+    if (x<box.x0 || x>box.x1) return limit;
+  } else {
+    a=(box.x0-x)/dx; b=(box.x1-x)/dx;
+    start=Math.max(start,Math.min(a,b)); end=Math.min(end,Math.max(a,b));
+    if (start>end) return limit;
+  }
+  if (Math.abs(dz)<1e-9) {
+    if (z<box.z0 || z>box.z1) return limit;
+  } else {
+    a=(box.z0-z)/dz; b=(box.z1-z)/dz;
+    start=Math.max(start,Math.min(a,b)); end=Math.min(end,Math.max(a,b));
+    if (start>end) return limit;
+  }
+  if (Math.abs(dy)<1e-9) {
+    if (y<0 || y>box.h) return limit;
+  } else {
+    a=-y/dy; b=(box.h-y)/dy;
+    start=Math.max(start,Math.min(a,b)); end=Math.min(end,Math.max(a,b));
+    if (start>end) return limit;
+  }
+  return start;
+}
+
+export function createArena(level, index=0, opts={}) {
+  const floor = clamp(number(index),0,9);
+  const [x0,x1,z0,z1]=level.bounds;
+  const columns=level.blocks.map(([x,z,w,d,h])=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h}));
+  const [exitX,exitZ]=level.exit;
+  const bots = level.bots.map(([x,z,type], i)=>{
+    const spec=TYPES[type] || TYPES.scout;
+    return {
+      x,z,type,index:i,y:spec.y,radius:spec.radius,homeX:x,homeZ:z,
+      hp:spec.hp,maxHp:spec.hp,windup:0,phase:1,visible:false,
+      zoneRadius:spec.zone,flash:0,targetX:x,targetZ:z,
+      cooldown:1.2 + (i*1.141%2.25), duration:1.25,
+      chain:0, seen:false, signal:0,
+      behavior:spec.motion ? 'move' : 'ready', recovery:0, rest:0,
+      recoveryDuration:type==='scout'?1.35:type==='sentry'?1.6:type==='guard'?1.25:.68,
+      lane:i%2 ? -1 : 1, pauseAtMark:0
+    };
+  });
+  const s={
+    x:level.spawn[0], z:level.spawn[1], yaw:0, pitch:0, radius:PLAYER_RADIUS, eye:EYE,
+    health:100, maxHealth:100, energy:18, capacity:18, charging:0, chargeDuration:1.05,
+    bots, remaining:bots.length, cleared:bots.length===0, dead:false, time:0, aim:false,
+    events:[], distanceToExit:Infinity, atExit:false, exited:false,
+    shots:0, hits:0, score:0, combo:0, maxCombo:0, comboLeft:0, invulnerable:0,
+    speed:0, onTarget:false, targetIndex:-1
+  };
+  const emit=(type,x,y,z,bot,other)=>{
+    const event={type,x,y,z};
+    if (bot) { event.bot=bot; event.index=bot.index; }
+    if (other) Object.assign(event,other);
+    s.events.push(event);
+  };
+  const updateExit=()=>{
+    s.distanceToExit=Math.hypot(exitX-s.x,exitZ-s.z);
+    s.atExit=s.distanceToExit<=EXIT_RADIUS;
+  };
+  let cooldown=0, intent=0, lastFire=false, lastReload=false, pace=0;
+
+  function open(x,z,r,owner) {
+    if (x<x0+r || x>x1-r || z<z0+r || z>z1-r) return false;
+    for (const b of columns) {
+      if (x<b.x0-r || x>b.x1+r || z<b.z0-r || z>b.z1+r) continue;
+      if (sq(x-clamp(x,b.x0,b.x1))+sq(z-clamp(z,b.z0,b.z1))<r*r) return false;
+    }
+    if (owner!==s) {
+      if (flatSq(x,z,s)<sq(r+s.radius+.08)) return false;
+      // Plinth choreography cannot drift into either transition pad.
+      if (sq(x-exitX)+sq(z-exitZ)<sq(1.76+r) ||
+          sq(x-level.spawn[0])+sq(z-level.spawn[1])<sq(1.76+r)) return false;
+    }
+    for (const b of bots) {
+      if (owner!==b && b.hp>0 && flatSq(x,z,b)<sq(r+b.radius+.08)) return false;
+    }
+    return true;
+  }
+  function slide(p,dx,dz) {
+    // Substeps bound displacement to < 0.1. Move separately along each axis
+    // so sliding on a wall doesn't interrupt the orthogonal input.
+    if (dx && open(p.x+dx,p.z,p.radius,p)) p.x+=dx;
+    if (dz && open(p.x,p.z+dz,p.radius,p)) p.z+=dz;
+  }
+  function segmentClear(x,y,z,tx,ty,tz) {
+    for (const c of columns)
+      if (entry(c,x,y,z,tx-x,ty-y,tz-z,1)<.999999) return false;
+    return true;
+  }
+  function setVisible(b) {
+    b.visible=b.hp>0 && segmentClear(s.x,EYE,s.z,b.x,b.y,b.z);
+    if (b.visible && !b.seen) {
+      const dx=b.x-s.x, dz=b.z-s.z, dy=b.y-EYE;
+      const sn=Math.sin(s.yaw), cs=Math.cos(s.yaw);
+      const forward=-dx*sn-dz*cs;
+      if (!(opts.aspect>0 && opts.fov>0 && opts.fov<180)) {
+        b.seen=forward>Math.hypot(dx,dz)*.29;
+        return;
+      }
+      // Inverse of the camera's YXZ orientation. Only activate a sculpture
+      // once its core has entered the actual viewport, slightly inside the rim.
+      // Having an unobstructed line alone isn't enough on a narrow phone.
+      const cp=Math.cos(s.pitch), sp=Math.sin(s.pitch);
+      const depth=forward*cp+dy*sp, right=dx*cs-dz*sn, up=dy*cp-forward*sp;
+      const halfView=depth*Math.tan(opts.fov*Math.PI/360)*.93;
+      b.seen=depth>0 && Math.abs(right)<halfView*opts.aspect && Math.abs(up)<halfView;
+    }
+  }
+  function trace() {
+    const cp=Math.cos(s.pitch), dx=-Math.sin(s.yaw)*cp, dy=Math.sin(s.pitch), dz=-Math.cos(s.yaw)*cp;
+    let stop=90;
+    if (dx>1e-9) stop=Math.min(stop,(x1-s.x)/dx);
+    if (dx< -1e-9) stop=Math.min(stop,(x0-s.x)/dx);
+    if (dz>1e-9) stop=Math.min(stop,(z1-s.z)/dz);
+    if (dz< -1e-9) stop=Math.min(stop,(z0-s.z)/dz);
+    if (dy< -1e-9) stop=Math.min(stop,-EYE/dy);
+    if (dy>1e-9) stop=Math.min(stop,((level.ceiling || 7)-EYE)/dy);
+    for (const c of columns) stop=entry(c,s.x,EYE,s.z,dx,dy,dz,stop);
+    let target=null, nearest=stop, helped=null, helpError=Infinity;
+    for (const bot of bots) {
+      if (bot.hp<=0) continue;
+      const vx=bot.x-s.x, vy=bot.y-EYE, vz=bot.z-s.z;
+      const dot=vx*dx+vy*dy+vz*dz;
+      if (dot<=0) continue;
+      const sqError=Math.max(0,vx*vx+vy*vy+vz*vz-dot*dot);
+      const disc=bot.radius*bot.radius-sqError;
+      if (disc>=0) {
+        const near=dot-Math.sqrt(disc);
+        if (near<nearest && near>=0) { target=bot; nearest=near; }
+      } else if (opts.mobile && opts.assist!==false && dot<stop && bot.visible) {
+        // Touch-only forgiveness is limited by angle AND world distance.
+        // Never bend an input through a column or change the camera heading.
+        const error=(Math.sqrt(sqError)-bot.radius)/dot;
+        if (error<Math.min(s.aim ? .028 : .042,.52/dot) && error<helpError) {
+          helped=bot; helpError=error;
+        }
+      }
+    }
+    if (!target && helped) {
+      const b=helped, k=b.radius/Math.hypot(s.x-b.x,EYE-b.y,s.z-b.z);
+      return {bot:b,x:b.x+(s.x-b.x)*k,y:b.y+(EYE-b.y)*k,z:b.z+(s.z-b.z)*k};
+    }
+    return {bot:target,x:s.x+dx*nearest,y:EYE+dy*nearest,z:s.z+dz*nearest};
+  }
+
+  function recharge() {
+    if (s.charging>0 || s.energy===s.capacity || s.cleared) return;
+    s.charging=s.chargeDuration;
+    emit('charge',s.x,EYE,s.z);
+  }
+  function pulse() {
+    cooldown+=.14; intent=0; s.energy--; s.shots++;
+    const {x,y,z,bot:b}=trace();
+    emit('pulse',x,y,z,b);
+    if (b) {
+      b.hp--; b.flash=1; b.seen=true; s.hits++;
+      emit('hit',x,y,z,b,{amount:1});
+      if (b.hp===0) {
+        b.windup=0; b.signal=0; b.visible=false;
+        s.remaining--;
+        s.combo++; s.maxCombo=Math.max(s.combo,s.maxCombo); s.comboLeft=3.6;
+        const points=(TYPES[b.type] || TYPES.scout).value+25*Math.min(8,s.combo-1);
+        s.score+=points;
+        s.health=Math.min(s.maxHealth,s.health+4);
+        emit('down',b.x,b.y,b.z,b,{points});
+        if (!s.remaining) {
+          s.cleared=true; s.charging=0; s.aim=false;
+          emit('clear',exitX,.1,exitZ);
+        }
+      } else if (b.type==='boss') {
+        const phase=b.hp<=b.maxHp/3 ? 3 : b.hp<=2*b.maxHp/3 ? 2 : 1;
+        if (phase!==b.phase) {
+          // The core visibly changes shape; cancel the old projection
+          // before applying the new pattern so the warning remains honest.
+          b.phase=phase; b.windup=0; b.chain=0; b.cooldown=.55;
+          b.rest=0; b.recovery=0; b.behavior='ready';
+        }
+      }
+    }
+    if (s.energy===0) recharge();
+  }
+
+  function prepare(b) {
+    const big=b.type==='boss';
+    const tune=(TYPES[b.type] || TYPES.scout);
+    b.targetX=s.x; b.targetZ=s.z;
+    b.zoneRadius=tune.zone+(big && b.phase===3 ? .32 : 0);
+    b.duration=(big ? [0,1.25,.93,.82][b.phase] : 1.35-floor*.035)
+               +(opts.mobile ? .16 : 0);
+    b.windup=.0001; b.behavior='warn';
+  }
+  function selectDock(b) {
+    // A short, visible glide to a charging berth beside a display desk.
+    // Default to a stationary low hover in the open if there is no free pad.
+    b.dockX=b.x; b.dockZ=b.z; b.dockStation=false;
+    let best=2.05;
+    for (const c of columns) {
+      const dx=b.x-clamp(b.x,c.x0,c.x1), dz=b.z-clamp(b.z,c.z0,c.z1);
+      const d=Math.hypot(dx,dz), travel=Math.max(0,d-b.radius-.14);
+      if (travel>=best || d<.001) continue;
+      const x=b.x-dx*travel/d, z=b.z-dz*travel/d;
+      const count=Math.max(1,Math.ceil(travel/.12));
+      let free=true;
+      for(let n=1;n<=count;n++) {
+        if(!open(b.x+(x-b.x)*n/count,b.z+(z-b.z)*n/count,b.radius,b)) {
+          free=false;break;
+        }
+      }
+      if(free) {best=travel; b.dockX=x; b.dockZ=z; b.dockStation=true;}
+    }
+  }
+  function burst(b) {
+    b.windup=0;
+    const big=b.type==='boss';
+    emit('burst',b.targetX,.04,b.targetZ,b,{radius:b.zoneRadius});
+    // The warning circle never follows the player after it has appeared.
+    // A column placed between either participant also cancels the tag.
+    if (s.invulnerable<=0 && b.visible && flatSq(b.targetX,b.targetZ,s)<=sq(b.zoneRadius)) {
+      // On a phone a thumb must often lift and re-aim. Preserve the last
+      // phase's intensity, with a gentler opening and middle phase.
+      const coreLoss=opts.mobile ? [0,10,13,18][b.phase] : 15+b.phase;
+      const amount=(big ? coreLoss : b.type==='guard'?12:b.type==='sentry'?10:8)+Math.floor(floor/4);
+      s.health=Math.max(0,s.health-amount);
+      s.invulnerable=.55; s.combo=0; s.comboLeft=0;
+      emit('hurt',b.x,b.y,b.z,b,{amount});
+      if (s.health<=0) { s.dead=true; s.aim=false; }
+    }
+    if (big && b.chain<b.phase-1) {
+      b.chain++; b.cooldown=.18; b.behavior='ready';
+    }
+    else {
+      b.chain=0;
+      b.cooldown=big ? 1.18 : 2.55-floor*.09+(b.index%4)*.23;
+      b.behavior=b.type==='scout'?'dock':'charge';
+      b.rest=b.recoveryDuration; b.recovery=0;
+      if (b.type==='scout') { selectDock(b); b.dockDelay=b.dockStation ? .2 : 0; }
+      if (b.type==='guard') { b.lane=b.x>b.homeX?-1:1; b.pauseAtMark=0; }
+    }
+  }
+  function choreography(b,dt) {
+    if (b.windup) return;
+    const spec=TYPES[b.type] || TYPES.scout;
+    // Only a completed signal starts the recovery beat. The darkened core
+    // remains taggable, and its visual and physical centers move together.
+    if (b.rest>0) {
+      b.rest=Math.max(0,b.rest-dt);
+      b.recovery=1-b.rest/b.recoveryDuration;
+      if (b.type==='scout') {
+        // Re-check each increment in case another player moved across it.
+        if (b.dockStation && b.recovery<.5) {
+          const dx=b.dockX-b.x, dz=b.dockZ-b.z;
+          const k=Math.min(1,dt*3.25/Math.max(.001,Math.hypot(dx,dz)));
+          if(open(b.x+k*dx,b.z+k*dz,b.radius,b)) {
+            b.x+=k*dx; b.z+=k*dz;
+          } else b.dockStation=false;
+        }
+        const t=clamp(Math.min((b.recovery-b.dockDelay)/.32,(1-b.recovery)/.32),0,1);
+        b.y=spec.y-.63*t*t*(3-2*t);
+      }
+      if (b.rest>0) return;
+      b.recovery=0; b.y=spec.y;
+    }
+    b.behavior='ready';
+    if (!spec.motion || b.chain) return;
+    const previousX=b.x,previousZ=b.z;
+    if (b.type==='guard') {
+      // A guard moves between two fixed stage marks, pausing at each
+      // endpoint. Pick the other mark if the route happens to be occupied.
+      if (b.pauseAtMark>0) { b.pauseAtMark=Math.max(0,b.pauseAtMark-dt); return; }
+      const gap=b.homeX+b.lane*1.65-b.x;
+      const dx=clamp(gap,-1.8*dt,1.8*dt);
+      slide(b,dx,0);
+      if (Math.abs(gap)<=.012 || (dt>0 && b.x===previousX)) {
+        b.lane*=-1; b.pauseAtMark=.48;
+      }
+    } else {
+      const t=s.time*(b.type==='scout'?1.1:.77)+b.index*2.7;
+      const scale=spec.motion*(1+.13*(b.phase-1));
+      const u=b.homeX+Math.sin(t)*scale-b.x, v=b.homeZ+Math.sin(t*.73)*scale*.64-b.z;
+      const rate=Math.min(1,dt*scale*1.12/Math.max(.001,Math.hypot(u,v)));
+      slide(b,u*rate,v*rate);
+    }
+    if (previousX!==b.x || previousZ!==b.z) b.behavior='move';
+  }
+  function evolve(dt) {
+    pace=Math.max(0,pace-dt);
+    let active=0;
+    for (const b of bots) if (b.windup>0) active++;
+    for (const b of bots) {
+      if (b.hp<=0) continue;
+      b.flash=Math.max(0,b.flash-dt*10);
+      choreography(b,dt);
+      setVisible(b);
+      if (b.windup>0) {
+        b.windup+=dt/b.duration;
+        if (b.windup>=1) { burst(b); active--; }
+        if (s.dead) return;
+      } else {
+        b.cooldown=Math.max(0,b.cooldown-dt);
+        // Keep the core visible and taggable throughout. Its opening signal
+        // starts later on touch screens; no more than two marks there.
+        const standby=b.type==='boss' && opts.mobile && b.phase===1 && s.time<4.2;
+        const limit=floor<3 ? 1 : (floor<8 || opts.mobile) ? 2 : 3;
+        const safeSpace=flatSq(s.x,s.z,b)>sq(2.1+b.radius);
+        const placed=b.type!=='guard' || b.pauseAtMark>0;
+        if (!standby && safeSpace && placed && b.visible && b.seen && !b.rest && !b.cooldown && !pace && active<limit) {
+          prepare(b); active++;
+          pace=(floor<3 ? .74 : .43)+(opts.mobile ? .09 : 0);
+        }
+      }
+      b.signal=b.windup;
+    }
+  }
+
+  function step(dt,input={}) {
+    s.events.length=0;
+    if (s.dead || s.exited || input.pause) return s;
+    dt=clamp(number(dt),0,.2);
+    s.aim=Boolean(input.aim && !s.cleared);
+    const turn=.002*clamp(number(opts.sensitivity,1),.05,6)*(s.aim ? .56 : 1);
+    s.yaw-=number(input.lookX)*turn;
+    s.pitch=clamp(s.pitch-number(input.lookY)*turn,-1.42,1.42);
+    if (input.fire && !lastFire) intent=.16;
+    lastFire=!!input.fire;
+    const reload=!!input.reload && !lastReload;
+    lastReload=!!input.reload;
+    const mx=number(input.moveX),my=number(input.moveY);
+    const speed=(s.aim ? 3.75 : 5.8)/Math.max(1,Math.hypot(mx,my));
+    const c=Math.cos(s.yaw),sine=Math.sin(s.yaw);
+    const vx=(mx*c-my*sine)*speed, vz=(-mx*sine-my*c)*speed;
+    const beforeX=s.x,beforeZ=s.z;
+    const ticks=Math.max(1,Math.ceil(dt*60)), delta=dt/ticks;
+    for (let tick=0;tick<ticks;tick++) {
+      s.time+=delta;
+      slide(s,vx*delta,vz*delta);
+      if (s.cleared) continue;
+      s.invulnerable=Math.max(0,s.invulnerable-delta);
+      s.comboLeft=Math.max(0,s.comboLeft-delta);
+      if (!s.comboLeft) s.combo=0;
+      if (reload && tick===0) recharge();
+      cooldown=Math.max(-delta,cooldown-delta);
+      if (s.charging>0) {
+        s.charging=Math.max(0,s.charging-delta);
+        if (s.charging<1e-8) { s.charging=0; s.energy=s.capacity; }
+      }
+      if ((intent>0 || input.fire) && !s.charging && cooldown<=0 && s.energy>0) {
+        for (const b of bots) setVisible(b);
+        pulse();
+      }
+      intent=Math.max(0,intent-delta);
+      if (!s.cleared) evolve(delta);
+      if (s.dead) break;
+    }
+    s.speed=dt>0?Math.hypot(s.x-beforeX,s.z-beforeZ)/dt:0;
+    updateExit();
+    if (s.cleared && s.atExit && input.interact) {
+      s.exited=true;
+      emit('exit',exitX,.1,exitZ);
+    }
+    s.targetIndex=s.cleared || s.dead ? -1 : (trace().bot?.index ?? -1);
+    s.onTarget=s.targetIndex>=0;
+    return s;
+  }
+  updateExit();
+  for (const b of bots) setVisible(b);
+  return {state:s,step};
+}
