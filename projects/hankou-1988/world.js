@@ -1,15 +1,13 @@
 // Hankou, summer 1988: an original walkable montage, not a surveyed map.
 import {dressSurface} from './surface-finish.js';
-import {paintLettering} from './street-lettering.js';
 import {buildOldWharf} from './old-wharf.js';
 import {buildWuhanBridge} from './wuhan-bridge.js';
-export function makeWorld(T,scene,{art=true}={}){
+export function makeWorld(T,scene){
  const snowSurface={value:0};
  const solids=[],PI=Math.PI,v=new T.Vector3(),q=new T.Quaternion(),dummy=new T.Object3D(),batch=new Map(),white=dressSurface(new T.MeshLambertMaterial({color:0xffffff}),snowSurface,'trim');
  let seed=198807;const r=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)];
  const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(.5,.5,1,8),hill=new T.IcosahedronGeometry(.5,2),leaf=new T.SphereGeometry(.5,14,10),disk=new T.CylinderGeometry(.5,.5,.01,12),cone=new T.CylinderGeometry(.25,.55,1,8);
  const world=new T.Group();scene.add(world);
- const heroFront13=new T.Group(),sideFront13=new T.Group();world.add(heroFront13,sideFront13);
  const castWalls=[],castTrees=[];
  function mark(g,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,target=world){
   let entries=batch.get(target);if(!entries)batch.set(target,entries=new Map);let a=entries.get(g);if(!a)entries.set(g,a=[]);
@@ -62,8 +60,7 @@ export function makeWorld(T,scene,{art=true}={}){
  // One hand-painted sign atlas for shop fronts, street plates, posters and window panes.
  const cv=document.createElement('canvas');cv.width=2048;cv.height=2048;const p=cv.getContext('2d'),tiles=new Map,verts=[],uv=[],indices=[];
  const cream='#ffedbd',jade='#14574e',red='#a23220',black='#202f36',navy='#174663',paper='#ffeacd',ochre='#be6c35';
- const heroLabel={vs:[],uv:[],ix:[]};
- function label(txt,x,y,z,w,h,bg=jade,fg=cream,ang=0,style=0,target=world){
+ function label(txt,x,y,z,w,h,bg=jade,fg=cream,ang=0,style=0){
   let id=txt+bg+fg+style,idx=tiles.get(id);
   if(idx===undefined){idx=tiles.size;tiles.set(id,idx);let u=(idx%4)*512,l=Math.floor(idx/4)*128;p.save();p.translate(u,l);
    p.fillStyle=bg;p.fillRect(0,0,512,128);p.strokeStyle=fg;p.lineWidth=3;p.strokeRect(8,8,496,112);
@@ -77,13 +74,10 @@ export function makeWorld(T,scene,{art=true}={}){
     }p.fillStyle=fg;p.fillRect(8,37,496,3);p.fillRect(247,3,15,122);
    }
    else{p.font='bold '+Math.min(91,Math.floor(462/txt.length))+'px "STKaiti","KaiTi","Noto Serif CJK SC","Songti SC",serif';p.textAlign='center';p.textBaseline='middle';p.fillStyle=fg;p.fillText(txt,256,67,460)}
-   if(art&&typeof p.clip==='function'&&typeof p.measureText==='function')paintLettering(p,txt,bg,fg,style);
    for(let i=0;i<240;i++){p.fillStyle=i%2?'#fff1':'#1111';p.fillRect(r()*510,r()*125,2+r()*6,1+r()*2)}p.restore()}
-  const keyed=target===heroFront13;
-  const gv=keyed?heroLabel.vs:verts,gu=keyed?heroLabel.uv:uv,gi=keyed?heroLabel.ix:indices;
-  const a=gv.length/3,s=Math.sin(ang),c=Math.cos(ang),x1=((idx%4)*512+2)/2048,y1=1-(Math.floor(idx/4)*128+2)/2048;
-  for(const [dx,dy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){gv.push(x+c*dx*w*.5,y+dy*h*.5,z-s*dx*w*.5);gu.push(x1+(dx+1)*.5*508/2048,y1-(1-dy)*.5*124/2048)}
-  gi.push(a,a+1,a+2,a,a+2,a+3)
+  const a=verts.length/3,s=Math.sin(ang),c=Math.cos(ang),x1=((idx%4)*512+2)/2048,y1=1-(Math.floor(idx/4)*128+2)/2048;
+  for(const [dx,dy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){verts.push(x+c*dx*w*.5,y+dy*h*.5,z-s*dx*w*.5);uv.push(x1+(dx+1)*.5*508/2048,y1-(1-dy)*.5*124/2048)}
+  indices.push(a,a+1,a+2,a,a+2,a+3)
  }
  const lane='#77776d',chalk='#e3d3a8',ground='#c9ad85',edge='#a99981',roof='#4f5351',wood='#71462b',trunk='#61462d',linen='#f4e2bb';
  panel('pave',4,-74,-.42,0,292,.79,340,'#d1bb97');
@@ -97,9 +91,7 @@ export function makeWorld(T,scene,{art=true}={}){
  let shopIdx=0;
  function home(x,z,w,d,floors,face,name='',col=pick(colors),balcony=false){
   let h=3.35+(floors-1)*2.82,F=z+face*d/2,ang=face<0?PI:0,sh=pick(shutters),type=!!name;
-  const inset=art&&name==='国营早点铺'?1.20:0;
-  castWalls.push([x,h*.5,z-inset*.5,w,h,d-inset]);add(x,z,w+.1,d+.1);
-  panel((Math.floor(Math.abs(x*4+z))%3||balcony)?'brick':'stucco',2.75,x,h/2,z-inset*.5,w,h,d-inset,col);
+  castWalls.push([x,h*.5,z,w,h,d]);add(x,z,w+.1,d+.1);panel((Math.floor(Math.abs(x*4+z))%3||balcony)?'brick':'stucco',2.75,x,h/2,z,w,h,d,col);
   for(let s of [-1,1]){
    const zz=z+s*(d/2+.115);bar(x-w*.5+.28,.34,zz,x-w*.5+.28,h,zz,.117,'#716f60');
    for(let j=1;j<floors;j++){let yy=3.14+(j-1)*2.82;b(x,yy,zz,w+.14,.112,.16,'#d8baa3');b(x-w*.5+.28,yy,zz,.18,.19,.16,roof)}
@@ -119,21 +111,16 @@ export function makeWorld(T,scene,{art=true}={}){
      label('',wx,wy,wall+.036*f,ww,1.49,r()>.14?sh:'#b39255','#ddd0ad',aa,1);
      b(wx,wy-.78,wall+.09*f,ww+.2,.10,.24,'#e0bf93');
      if(f===face&&j<3){for(let dir of [-1,1])b(wx+dir*(ww/2-.03),wy,wall+.067*f,.07,1.52,.088,'#d9bd97');b(wx,wy+.76,wall+.067*f,ww+.08,.11,.17,'#e6cbae')}
-     if(j>0&&balcony&&k%2===0&&f===face){
-      const target=j===1&&name==='国营早点铺'?heroFront13:j===1&&x===-69.7&&z===10.85?sideFront13:world;
-      const bb=(...args)=>b(...args,0,0,0,target);
-      bb(wx,wy-1.08,wall+f*.5,ww+.58,.16,.94,'#bcaa92');bb(wx,wy-.86,wall+.93*f,ww+.49,.34,.1,sh);for(let l=-3;l<=3;l++)bb(wx+l*(ww+.36)/6,wy-.48,wall+.93*f,.045,.61,.055,roof);for(let j of [-1,1])bb(wx+j*(ww/2+.22),wy-.19,wall+.47*f,.085,.08,.96,roof);bb(wx,wy-.19,wall+.93*f,ww+.59,.1,.16,linen);if(r()>.45){bb(wx+.32,wy-.48,wall+f*1.02,.6,.66,.06,pick(['#a94b36','#2a6773','#eac183']))}}
+     if(j>0&&balcony&&k%2===0&&f===face){b(wx,wy-1.08,wall+f*.5,ww+.58,.16,.94,'#bcaa92');b(wx,wy-.86,wall+.93*f,ww+.49,.34,.1,sh);for(let l=-3;l<=3;l++)b(wx+l*(ww+.36)/6,wy-.48,wall+.93*f,.045,.61,.055,roof);for(let j of [-1,1])b(wx+j*(ww/2+.22),wy-.19,wall+.47*f,.085,.08,.96,roof);b(wx,wy-.19,wall+.93*f,ww+.59,.1,.16,linen);if(r()>.45){b(wx+.32,wy-.48,wall+f*1.02,.6,.66,.06,pick(['#a94b36','#2a6773','#eac183']))}}
     }
    }
   }
   for(let f of [-1,1])for(let j=0;j<floors;j++){let sx=x+f*(w/2+.033);for(let i of [-1,1])label('',sx,1.78+j*2.82,z+d*.223*i,1.55,1.4,sh,'#ded0b8',f*PI/2,1)}
   if(type){
-   const isHero=name==='国营早点铺',target=isHero?heroFront13:world;
-   const palette=pick([[jade,cream],[red,cream],[navy,cream],['#f3dfa8','#a33322']]);b(x,1.35,F+.07*face,w-.64,2.69,.15,'#39423a',0,0,0,target);for(let n of [-1,0,1])b(x+n*w*.29,1.23,F+.19*face,w*.225,2.38,.15,n===0?'#243432':sh,0,0,0,target);
-   b(x,3.02,F+.24*face,w-.33,.98,.34,palette[0],0,0,0,target);
-   label(name,x,3.02,F+.42*face,Math.min(w-.46,name.length*1.04+.8),.9,...palette,ang,0,target);
-   const aw=pick(['#ad4431','#227369','#3b6e7c','#bb7131']);let cnt=10;for(let i=0;i<cnt;i++)b(x+(i-(cnt-1)/2)*(w-.52)/cnt,2.42,F+face*.96,(w-.52)/cnt+.01,.12,1.94,i%2?aw:linen,face*.175,0,0,target);
-   for(let side of [-1,1]){b(x+side*(w/2-.43),1.16,F+face*.92,.09,2.34,.09,wood,0,0,0,target);b(x+side*(w*.32),.59,F+face*.68,1.34,1.16,.91,wood,0,0,0,target);b(x+side*(w*.32),1.2,F+face*.68,1.45,.09,.95,'#c58a52',0,0,0,target)}
+   const palette=pick([[jade,cream],[red,cream],[navy,cream],['#f3dfa8','#a33322']]);b(x,1.35,F+.07*face,w-.64,2.69,.15,'#39423a');for(let n of [-1,0,1])b(x+n*w*.29,1.23,F+.19*face,w*.225,2.38,.15,n===0?'#243432':sh);
+   b(x,3.02,F+.24*face,w-.33,.98,.34,palette[0]);label(name,x,3.02,F+.42*face,Math.min(w-.46,name.length*1.04+.8),.9,...palette,ang);
+   const aw=pick(['#ad4431','#227369','#3b6e7c','#bb7131']);let cnt=10;for(let i=0;i<cnt;i++)b(x+(i-(cnt-1)/2)*(w-.52)/cnt,2.42,F+face*.96,(w-.52)/cnt+.01,.12,1.94,i%2?aw:linen,face*.175);
+   for(let side of [-1,1]){b(x+side*(w/2-.43),1.16,F+face*.92,.09,2.34,.09,wood);b(x+side*(w*.32),.59,F+face*.68,1.34,1.16,.91,wood);b(x+side*(w*.32),1.2,F+face*.68,1.45,.09,.95,'#c58a52')}
   }
  }
  function row(x1,x2,z,d,face,num,names=[],tall=false){let w=(x2-x1)/num;
@@ -192,7 +179,6 @@ export function makeWorld(T,scene,{art=true}={}){
  materialFor.set(bark,new T.MeshLambertMaterial({map:surface('stucco',256)}));
  const branches=['#386449','#526f40','#69914e','#6e8749','#839649','#518154'];
  function tree(x,z,size=1){
-  if(art&&x===-74&&z===-6.12){x=-76.63;z=-6.41;}
   const k=size*(.85+r()*.24);mark(bark,x,1.78*k,z,.46*k,3.65*k,.46*k,trunk);
   for(let i=0;i<4;i++){let a=i*PI/2+rand();bar(x,.45,z,x+.4*Math.sin(a),.02,z+.4*Math.cos(a),.115,trunk)}
   for(let n=0;n<3;n++){let a=n*PI*2/3+.43,f=(1+r()*.46)*k,tx=x+Math.sin(a)*f,tz=z+Math.cos(a)*f,ty=(3.95+r()*.78)*k;
@@ -468,10 +454,7 @@ export function makeWorld(T,scene,{art=true}={}){
  surfaces.clear();
  const atlas=new T.CanvasTexture(cv);if(T.SRGBColorSpace)atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(verts,3));sg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));sg.setIndex(indices);
- const signMaterial=new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide,toneMapped:false});
- world.add(new T.Mesh(sg,signMaterial));
- const hsg=new T.BufferGeometry();hsg.setAttribute('position',new T.Float32BufferAttribute(heroLabel.vs,3));hsg.setAttribute('uv',new T.Float32BufferAttribute(heroLabel.uv,2));hsg.setIndex(heroLabel.ix);
- heroFront13.add(new T.Mesh(hsg,signMaterial));
+ world.add(new T.Mesh(sg,new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide,toneMapped:false})));
  // Cheap, invisible proxies cast moving sun shadows without rendering all the facade and foliage geometry twice.
  const shadowOnly=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
  for(const [geo,items] of [[cube,castWalls],[new T.IcosahedronGeometry(.5,1),castTrees]]){
@@ -537,5 +520,5 @@ export function makeWorld(T,scene,{art=true}={}){
   skiff.position.y=-.49+.062*Math.sin(t*1.82);skiff.rotation.z=.027*Math.sin(t*1.46);
   cargoHook.position.y=6.35+1.35*Math.sin(t*.39);cable.scale.y=12.45-cargoHook.position.y;cable.position.y=12.45-cable.scale.y/2;
  };
- update(0,0);return {solids,update,ship,voyageSeconds,snowSurface,heroFront13,sideFront13};
+ update(0,0);return {solids,update,ship,voyageSeconds,snowSurface};
 }
