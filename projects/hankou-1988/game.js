@@ -2,6 +2,8 @@ import * as T from './vendor/three.module.js';
 import {createViewpoint} from './viewpoint.js';
 import {createStreetAudio12} from './street-audio12.js';
 import {makeWorld} from './world.js';
+import {makeStreetArt13,addArtCollision13} from './street-art13.js';
+import {makeStreetLight13} from './street-light13.js';
 import {makeWeather,weatherAt} from './weather.js';
 import {createMarbles,createMarbleCorner,marbleSpot} from './marbles.js';
 import {HERO,CHAPTER,CHAPTER_TITLE,chapterLines} from './chapter88.js';
@@ -112,8 +114,11 @@ const hemi=new T.HemisphereLight(0xe1edf6,0xb48566,2.0);scene.add(hemi);
 const riverBounce=new T.DirectionalLight(0xadd8ec,.36);riverBounce.position.set(84,7,6);scene.add(riverBounce);
 const sun=new T.DirectionalLight(0xffd19a,2.25);sun.position.set(67,37,-94);scene.add(sun);
 const orb=new T.Mesh(new T.SphereGeometry(2.15,32,16),new T.MeshBasicMaterial({color:0xffe1a2,fog:false,toneMapped:false}));orb.position.set(87,23,-137);scene.add(orb);
-const W=makeWorld(T,scene)||{}; const solids=W.solids||[];
-let winterTour=false,riverView=false,demoBus=false,demoSnow=false;
+const legacyArt13=new URL(location.href).searchParams.get('art')==='legacy';
+const W=makeWorld(T,scene,{art:!legacyArt13})||{}; const solids=W.solids||[];
+const streetLight13=legacyArt13?null:makeStreetLight13(T,scene,{sun,hemi,bounce:riverBounce});
+const streetArt13=legacyArt13?null:makeStreetArt13(T,scene,{season:W.snowSurface,legacyFront:W.heroFront13,legacySide:W.sideFront13,onReady(name){addArtCollision13(solids,name);unstickGround9(solids,S,S.ride?.58:.36);}});
+let winterTour=false,riverView=false,demoBus=false,demoSnow=false,artTour13=false,courtyardArt13=false;
 let race8,buddy8,alley8,repair8,life8,jianziCorner8,tape8,snow8,guide8,guideTarget8=null;
 const activity8=[
  {key:'race',spot:RACE_SPOT,label:'街坊单车赛',place:'汉正街西口',kind:'ride'},
@@ -128,7 +133,7 @@ const activity8=[
 ];
 const activityById=id=>activity8.find(x=>x.key===id||x.spot.id===id);
 const inActivity8=()=>!!(life8?.isOpen()||alley8?.isOpen()||repair8?.isOpen()||buddy8?.isOpen||tape8?.isOpen());
-const streetMode8=()=>S.started&&!winterTour&&!demoBus&&!demoSnow;
+const streetMode8=()=>S.started&&!winterTour&&!demoBus&&!artTour13&&!demoSnow;
 const actualSave8=()=>streetMode8()&&!race8?.active&&!snow8?.active;
 // An old save can predate the station. Move only a player whose saved feet are now inside its walls.
 if(S.x>67.04&&Math.abs(S.z+17)<6.5)S.x=66.45;
@@ -417,7 +422,7 @@ const getVector=()=>[
  clamp((controls.keys.has('KeyW')||!snow8?.active&&controls.keys.has('ArrowUp')?1:0)-(controls.keys.has('KeyS')||!snow8?.active&&controls.keys.has('ArrowDown')?1:0)+controls.joyY,-1,1)
 ];
 function findNear(){
- if(race8?.active||snow8?.active)return null;
+ if(artTour13||race8?.active||snow8?.active)return null;
  if(buddy8?.near)return BUDDY_SPOT;
  const a=[spots[S.step],...extras].filter(Boolean).filter(o=>dist(o,S)<=3.5);
  if(demoBus)return STOPS.reduce((best,stop)=>dist(stop,S)<3.45&&(!best||dist(stop,S)<dist(best,S))?stop:best,null);
@@ -433,8 +438,8 @@ function findNear(){
 }
 function hud(){
  const o=spots[S.step],chapter=CHAPTER[S.step],near=S.near;
- $('objective').textContent=winterTour?(riverView?'长江大桥 · 江雾远景':'民生路老码头 · 站外买票队伍'):demoBus?'到站牌等车，买纸票，坐到想下的站':chapter?(chapter.objective||chapter.title):'第一章完 · 在汉口再逛一圈';
- $('status').textContent=winterTour?'江雪试玩 · 不改主线存档':demoBus?'公汽试玩 · 不改主线存档':('小满 · '+(S.ride?'骑行':'步行')+' · '+(chapter?'第一章':'自由探索'));
+ $('objective').textContent=artTour13?(courtyardArt13?'台北一村 · 看院里的旧楼':'台北路 · 看一眼早点铺'):winterTour?(riverView?'长江大桥 · 江雾远景':'民生路老码头 · 站外买票队伍'):demoBus?'到站牌等车，买纸票，坐到想下的站':chapter?(chapter.objective||chapter.title):'第一章完 · 在汉口再逛一圈';
+ $('status').textContent=artTour13?'街景试逛 · 不改存档':winterTour?'江雪试玩 · 不改主线存档':demoBus?'公汽试玩 · 不改主线存档':('小满 · '+(S.ride?'骑行':'步行')+' · '+(chapter?'第一章':'自由探索'));
  $('ride').hidden=demoBus;
  const x=near===BUDDY_SPOT?(buddy8?.near?'歇脚':'约伴'):near===snowSpot8?'打雪仗':near===tapeSpot8?'辨街声':near===RACE_SPOT?'报名':near===lifeSpot?'踢毽子':near===alleySpot?'拍洋画':near===REPAIR_SPOT?'接单':near===marbleSpot?'打珠子':near===shop?'买东西':near?.id==='noodles'?'拌热干面':near?.id==='emptyBottle'?'拾取':STOPS.includes(near)?'公交':near?'交谈':'互动';
  $('activityBook8').hidden=!streetMode8()||!!race8?.active||!!buddy8?.active;
@@ -442,7 +447,7 @@ function hud(){
  const place8=$('guideStatus8');
  place8.hidden=!guideTarget8||!streetMode8()||!!race8?.active;
  if(!place8.hidden)place8.textContent='活动路线 · '+guideTarget8.label+' '+Math.round(dist(guideTarget8.spot,S))+' 米';
- $('hint').textContent=race8?.active?'':buddy8?.near?'歇脚 · '+(buddy8.target?.name||'街坊'):(buddy8?.active&&buddy8.target?'同行 · '+buddy8.target.name+' '+Math.round(dist(buddy8.target,S))+' 米':winterTour&&!near?'试玩不覆盖原存档':near?(touchInput?.matches?'':'E · ')+(STOPS.includes(near)?city.hint(near):near.name):o?o.name+' · '+Math.round(dist(o,S))+' 米':'支线、街声和收藏仍可探索');
+ $('hint').textContent=artTour13?'可以走动、转身，也可以切换天气':race8?.active?'':buddy8?.near?'歇脚 · '+(buddy8.target?.name||'街坊'):(buddy8?.active&&buddy8.target?'同行 · '+buddy8.target.name+' '+Math.round(dist(buddy8.target,S))+' 米':winterTour&&!near?'试玩不覆盖原存档':near?(touchInput?.matches?'':'E · ')+(STOPS.includes(near)?city.hint(near):near.name):o?o.name+' · '+Math.round(dist(o,S))+' 米':'支线、街声和收藏仍可探索');
  $('interact').disabled=!near;
  $('interact').textContent=x;$('ride').textContent=S.ride?'下车':'骑车';
 }
@@ -534,15 +539,15 @@ function tick(ms){
   if(size>.05&&!race8?.locked){
    race8?.steer?.(dt,x,y);
    const sin=Math.sin(S.yaw),cos=Math.cos(S.yaw),ux=x*cos+y*sin,uz=x*sin-y*cos;
-   const m=winterTour||demoBus?{speed:1,bikeSpeed:1,energy:99}:rpg.motion();
+   const m=winterTour||demoBus||artTour13?{speed:1,bikeSpeed:1,energy:99}:rpg.motion();
    const sprint=!S.ride&&m.energy>0&&(controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight'));
    const speed=(snow8?.active?snow8.speed:S.ride?12*m.bikeSpeed*(buddy8?.pace||1)*(race8?.speed??1):(sprint?7:4.65)*m.speed)*Math.min(1,size)/size;
-   if(sprint&&!winterTour&&!demoBus&&!snow8?.active){sprint88+=dt;if(sprint88>=5){rpg.tire(1);sprint88=0;journal.refresh();}}
+   if(sprint&&!winterTour&&!demoBus&&!artTour13&&!snow8?.active){sprint88+=dt;if(sprint88>=5){rpg.tire(1);sprint88=0;journal.refresh();}}
    const px=S.x,pz=S.z;move(ux*speed*dt,uz*speed*dt);
    moving=Math.hypot(S.x-px,S.z-pz)>.001;
    let want=Math.atan2(ux,-uz);heading+=Math.atan2(Math.sin(want-heading),Math.cos(want-heading))*Math.min(1,dt*15);
   }
-  S.near=findNear();if(!winterTour&&!demoBus){progress88+=dt;if(progress88>.6){progress88=0;for(let i=0;i<spots.length;i++)if(dist(spots[i],S)<4)rpg.event('visit',visitIds[i]);}}
+  S.near=findNear();if(!winterTour&&!demoBus&&!artTour13){progress88+=dt;if(progress88>.6){progress88=0;for(let i=0;i<spots.length;i++)if(dist(spots[i],S)<4)rpg.event('visit',visitIds[i]);}}
   if(captionClock>0){captionClock-=dt;if(captionClock<=0)$('caption').hidden=true;}
  }
  if(moving&&!city.onboard&&!ferry.active&&!snow8?.active&&!S.muted){
@@ -585,11 +590,13 @@ function tick(ms){
  limitChase9(pos);
  camera.position.copy(pos);camera.lookAt(aim);
  }
- const target=race8?.active||snow8?.active?null:(buddy8?.target||guideTarget8?.spot||spots[S.step]);marker.visible=!!target&&!city.onboard&&!ferry.active;sideBadge.visible=!winterTour&&!city.onboard&&!ferry.active&&!snow8?.active;
+ const target=artTour13||race8?.active||snow8?.active?null:(buddy8?.target||guideTarget8?.spot||spots[S.step]);marker.visible=!!target&&!city.onboard&&!ferry.active;sideBadge.visible=!artTour13&&!winterTour&&!city.onboard&&!ferry.active&&!snow8?.active;
  if(target){marker.position.set(target.x,0,target.z);jewel.position.y=2.4+Math.sin(S.t*3)*.23;jewel.rotation.y=S.t*1.7;ring.scale.setScalar(1+Math.sin(S.t*3)*.09);}
  const dusk=S.step>=5?1:S.step>=4?.72:S.step>=3?.36:0;
  S.sunset+=(dusk-S.sunset)*dt*.55;
  const w=weather.update(S.outside,dt,S,S.weatherMode,S.sunset);
+ streetLight13?.update(S.outside,w);
+ streetArt13?.update(S,S.t,w);
  playerCoat(w.snow>.40);tracks.update(S,heading,w.snow);
  orb.position.set(S.x+92,25-w.dusk*15,S.z-110);
  sky.position.copy(camera.position);
@@ -601,7 +608,7 @@ function tick(ms){
  alley8?.update?.(S.t,w.snow,S);
  jianziCorner8?.update?.(S.t,w.snow,S);
  snow8?.update(dt);sky.position.copy(camera.position);
- if(S.started){if(play&&!winterTour&&!demoBus&&(ledgerClock88+=dt)>.65){ledgerClock88=0;journal.refresh();}mapClock+=dt;if(mapClock>.12){mapClock=0;hud();drawMap();bgmVolume();atmoVolume();weatherLabel(w);}}
+ if(S.started){if(play&&!winterTour&&!demoBus&&!artTour13&&(ledgerClock88+=dt)>.65){ledgerClock88=0;journal.refresh();}mapClock+=dt;if(mapClock>.12){mapClock=0;hud();drawMap();bgmVolume();atmoVolume();weatherLabel(w);}}
  streetDialog9.update(S.t,dt,S,w,streetMode8()&&!menuOpen()&&!race8?.active&&!buddy8?.active);
  bikeSpeed11?.update(dt,{heading,weather:w,active:play&&S.ride&&!race8?.locked&&!city.onboard&&!ferry.active&&!snow8?.active,firstPerson:cameraMode.active,sprint:(race8?.speed??1)>1});
  render.render(scene,camera);if(!S.started)titleFrame88=true;
@@ -728,7 +735,24 @@ function setTourView(water){
  $('tourView').textContent=water?'去老客运站':'去江边看大桥';
  hud();drawMap();render.domElement.focus();
 }
-$('tourView').onclick=()=>setTourView(!riverView);
+function showArtTour13(courtyard){
+ courtyardArt13=courtyard;clear();
+ const pose=courtyard?{x:-68.7,z:23.4,yaw:0}:(innerWidth<550?{x:-70,z:5.8,yaw:0}:{x:-69,z:4.9,yaw:-.085});
+ Object.assign(S,pose,{ride:false,near:null});
+ unstickGround9(solids,S);
+ heading=S.yaw;first=true;camPitch=3.35;
+ if(!cameraMode.active){toggleView();cameraMode.drag(-28);}
+ $('tourView').textContent=courtyard?'去台北路早点铺':'去台北一村看旧楼';
+ hud();drawMap();render.domElement.focus();
+}
+$('tourView').onclick=()=>artTour13?showArtTour13(!courtyardArt13):setTourView(!riverView);
+$('artTour13').onclick=()=>{
+ artTour13=true;voices();
+ Object.assign(S,{step:CHAPTER.length,started:true,weatherMode:'clear',outside:0,sunset:0,dialogue:null});
+ $('title').hidden=true;$('hud').hidden=false;$('tourView').hidden=false;
+ journal.showHUD(false);$('reset').textContent='结束试玩，回到标题';
+ showArtTour13(false);unlockStreet({entry:true});
+};
 $('winterTour').onclick=()=>{
  winterTour=true;voices();
  Object.assign(S,{step:5,seen:new Set(),started:true,weatherMode:'snow'});
@@ -758,7 +782,7 @@ $('close').onclick=()=>$('panel').close();
 $('titleBack88').onclick=()=>{save();location.reload();};
 $('panel').addEventListener('close',()=>{clear();bgmVolume();});
 $('reset').onclick=()=>{
- if(winterTour||demoBus){location.reload();return;}
+ if(winterTour||demoBus||artTour13){location.reload();return;}
  const btn=$('reset');
  if(btn.dataset.confirm!=='1'){btn.dataset.confirm='1';btn.textContent='确认重新开始';setTimeout(()=>{delete btn.dataset.confirm;btn.textContent='重开第一章';},3500);return;}
  Object.assign(S,start,{ride:false,step:0,dialogue:null,near:null,seen:new Set(),sunset:0,outside:0});storyStep=0;try{gameStore11?.setItem(storyKey,'0');}catch{}heading=S.yaw;first=true;parked.visible=true;parked.position.set(-73,.03,22);parked.rotation.y=-Math.PI/6;
@@ -797,7 +821,7 @@ installUI8();
 $('newGame11').disabled=false;$('chooseSave11').disabled=false;
 $('activityStart8').disabled=false;$('snowTour8').disabled=false;$('replayOpening9').disabled=false;
 $('startLabel').textContent=S.step?'继续游戏':'第一章 · 上街';
-$('start').disabled=false;$('winterTour').disabled=false;$('courtyardTour').disabled=false;$('busTour88').disabled=false;
+$('start').disabled=false;$('winterTour').disabled=false;$('courtyardTour').disabled=false;$('busTour88').disabled=false;$('artTour13').disabled=false;
 $('start').setAttribute('aria-busy','false');
 if(typeof location!=='undefined'){
  const u=new URL(location.href);
