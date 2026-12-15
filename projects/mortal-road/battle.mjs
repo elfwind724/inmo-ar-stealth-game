@@ -129,7 +129,7 @@ function damage(s,value,x,y){
 function enemies(s,dt){
  for(let i=0;i<s.mobs.length;i++){
   const m=s.mobs[i];if(m.hp<=0)continue;
-  m.hit=Math.max(0,m.hit-dt);m.wait-=dt;m.cool-=dt;m.stun-=dt;if(m.wait>0)continue;
+  m.hit=Math.max(0,m.hit-dt);m.wait-=dt;m.cool-=dt;m.stun-=dt;m.walking=false;if(m.wait>0)continue;
   const dx=s.x-m.x,dy=s.y-m.y,dis=h(dx,dy),a=Math.atan2(dy,dx);m.face=dx>0?1:-1;
   if(m.wind>0){
    m.wind-=dt;
@@ -148,7 +148,8 @@ function enemies(s,dt){
     const n=s.mobs[j],u=m.x-n.x,v=m.y-n.y,d=u*u+v*v,k=(m.rad+n.rad)*.81;
     if(d>1&&d<k*k){xx+=u*.045;yy+=v*.045;}
    }
-   m.x=clamp(m.x+xx,19,W-19);m.y=clamp(m.y+yy,112,H-22);
+   const vx=clamp(m.x+xx,19,W-19),vy=clamp(m.y+yy,112,H-22),travel=h(vx-m.x,vy-m.y);
+   m.walking=travel>.01;m.gait=(m.gait??0)+travel;m.x=vx;m.y=vy;
   }
   if(dis<m.rad+12)damage(s,m.dmg,m.x,m.y);
  }
@@ -174,7 +175,8 @@ export function tickBattle(s,dt,x,y,dash=false){
  const speed=110+(s.arsenal.stride??0)*14;
  if(s.dash>0){x=Math.cos(s.angle)*2.5;y=Math.sin(s.angle)*2.5;}
  else if(m>1){x/=m;y/=m;}
- s.x=clamp(s.x+x*speed*dt,25,W-25);s.y=clamp(s.y+y*speed*dt,117,H-24);
+ const vx=clamp(s.x+x*speed*dt,25,W-25),vy=clamp(s.y+y*speed*dt,117,H-24),travel=h(vx-s.x,vy-s.y);
+ s.walking=travel>.01;s.gait=(s.gait??0)+travel;s.x=vx;s.y=vy;
  if((s.arsenal.breath??0)>0&&s.t-s.afterHit>4)s.hp=Math.min(s.maxhp,s.hp+(s.arsenal.breath*.7)*dt);
  if(!s.elite&&s.t>=s.stage.seconds){s.elite=true;spawn(s,s.stage.foes[0],true);event(s,'wave',s.stage.boss+' 出场');}
  if(s.t>=s.next&&s.mobs.length<(s.elite?56:48)){

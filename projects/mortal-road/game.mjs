@@ -1,6 +1,7 @@
 import {stages,gear,createBattle,tickBattle,pick,saveClear,BATTLE_SAVE,W,H} from './battle.mjs';
 import {chapters} from './chapters.mjs';
-import {paint,person} from './ink.mjs';
+import {paint} from './ink.mjs';
+import {actor,warmSprites} from './sprites.mjs';
 const $=id=>document.getElementById(id), c=$('canvas'), game=$('game'), C=c.getContext('2d',{alpha:false});
 const left=$('stick'),thumb=$('thumb'), HIDE=['title','intro','choice','result','pause'], TWO_PI=Math.PI*2;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -10,7 +11,7 @@ function stored(){try{return localStorage.getItem(BATTLE_SAVE);}catch{return nul
 function unlocked(){return saveClear(stored(),0,false);}
 function save(i){try{localStorage.setItem(BATTLE_SAVE,JSON.stringify({unlocked:saveClear(stored(),i,true)}));}catch{} }
 function screen(next){
- mode=next;for(const id of HIDE)$(id).hidden=id!==mode;
+ mode=next;game.dataset.screen=next;for(const id of HIDE)$(id).hidden=id!==mode;
  const fight=next==='fight'||next==='choice'||next==='pause'||next==='result';
  for(const id of ['hud','battle-bars','arsenal'])$(id).hidden=!fight;
  $('controls').hidden=next!=='fight';$('act').hidden=b.index<2;$('boss').hidden=true;
@@ -18,7 +19,7 @@ function screen(next){
  draw();
 }
 function reset(){
- keys.clear();pointer=null;joy=[0,0];thumb.style.transform='';dash=false;prev=0;acc=0;
+ keys.clear();if(pointer?.kind==='mouse'&&left.hasPointerCapture(pointer.id))left.releasePointerCapture(pointer.id);pointer=null;joy=[0,0];thumb.style.transform='';dash=false;prev=0;acc=0;
 }
 function beginAudio(){
  if(!sound)return;
@@ -102,10 +103,41 @@ function track(e){
  const q=left.getBoundingClientRect(),rad=q.width*.36,dx=(e.clientX-q.x-q.width*.5)/rad,dy=(e.clientY-q.y-q.height*.5)/rad,m=Math.max(1,Math.hypot(dx,dy));
  joy=[dx/m,dy/m];thumb.style.transform='translate('+joy[0]*rad+'px,'+joy[1]*rad+'px)';
 }
-left.addEventListener('pointerdown',e=>{if(mode!=='fight'||pointer!==null||e.button>0)return;pointer=e.pointerId;left.setPointerCapture(pointer);track(e);e.preventDefault();});
-left.addEventListener('pointermove',e=>{if(e.pointerId===pointer)track(e);});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])left.addEventListener(type,e=>{if(e.pointerId===pointer){pointer=null;joy=[0,0];thumb.style.transform='';}});
-left.addEventListener('contextmenu',e=>e.preventDefault());
+// Touch is handled explicitly on the stick. CSS alone doesn't suppress every
+// Safari text magnifier/menu gesture, and blocking touch globally breaks taps.
+const activeTouch={passive:false};
+const findTouch=(list,id)=>Array.from(list).find(t=>t.identifier===id);
+function clearStick(){pointer=null;joy=[0,0];thumb.style.transform='';}
+left.addEventListener('touchstart',e=>{
+ if(mode!=='fight')return;
+ if(e.cancelable)e.preventDefault();
+ if(pointer!==null)return;
+ const t=e.changedTouches[0];if(!t)return;
+ pointer={kind:'touch',id:t.identifier};track(t);
+},activeTouch);
+left.addEventListener('touchmove',e=>{
+ if(pointer?.kind!=='touch')return;
+ const t=findTouch(e.changedTouches,pointer.id);if(!t)return;
+ if(e.cancelable)e.preventDefault();
+ track(t);
+},activeTouch);
+for(const type of ['touchend','touchcancel'])left.addEventListener(type,e=>{
+ if(pointer?.kind==='touch'&&findTouch(e.changedTouches,pointer.id))clearStick();
+});
+left.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'||mode!=='fight'||pointer!==null||e.button!==0)return;
+ pointer={kind:'mouse',id:e.pointerId};left.setPointerCapture(e.pointerId);track(e);e.preventDefault();
+});
+left.addEventListener('pointermove',e=>{if(pointer?.kind==='mouse'&&e.pointerId===pointer.id)track(e);});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])left.addEventListener(type,e=>{
+ if(pointer?.kind==='mouse'&&e.pointerId===pointer.id)clearStick();
+});
+for(const type of ['contextmenu','selectstart','dragstart'])game.addEventListener(type,e=>{
+ if(mode==='fight')e.preventDefault();
+});
+game.addEventListener('touchstart',e=>{
+ if(mode==='fight'&&!e.target.closest('button,#stick')&&e.cancelable)e.preventDefault();
+},activeTouch);
 $('act').onclick=()=>{if(mode==='fight')dash=true;};
 function move(){
   const has=(a,d)=>keys.has(a)||keys.has(d)?1:0;
@@ -153,28 +185,19 @@ function dot(x,y,rx,ry,fill){C.fillStyle=fill;C.beginPath();C.ellipse(x,y,rx,ry,
 function stroke(x,y,x2,y2,color,size=1){C.strokeStyle=color;C.lineWidth=size;C.beginPath();C.moveTo(x,y);C.lineTo(x2,y2);C.stroke();}
 function poly(points,color,edge,width=1){C.beginPath();C.moveTo(points[0],points[1]);for(let i=2;i<points.length;i+=2)C.lineTo(points[i],points[i+1]);C.closePath();C.fillStyle=color;C.fill();if(edge){C.strokeStyle=edge;C.lineWidth=width;C.stroke();}}
 function mob(m){
- const elite=m.elite,k=m.kind, pulse=reduced?0:Math.sin(b.t*11+m.phase),isBeast=k==='wolf'||k==='hound'||k==='boar'||(elite&&[0,3,5].includes(b.index));
+ const elite=m.elite,k=m.kind,isBeast=k==='wolf'||k==='hound'||k==='boar'||(elite&&[0,3,5].includes(b.index));
  if(m.wait>0){C.save();C.globalAlpha=.42;dot(m.x,m.y,15,8,'#d9a457');C.restore();return;}
  if(m.wind>0){
   if(elite){C.fillStyle='#ae54332c';C.strokeStyle='#f58b5caa';C.lineWidth=2;C.beginPath();C.arc(m.x,m.y,91,0,TWO_PI);C.fill();C.stroke();}
   else{stroke(m.x,m.y,m.x+Math.cos(m.aim)*144,m.y+Math.sin(m.aim)*144,'#f1a97783',1.1);}
  }
- const scale=elite?1.58:k==='boar'?1.21:k==='hound'?.83:1;
- C.save();C.translate(m.x,m.y);C.scale(scale*m.face,scale);if(m.hit>0)C.translate(m.hit*8,0);
- if(isBeast){
-  const gray=m.hit>0?'#eac8a5':k==='boar'?'#8a5646':elite?'#63535b':k==='hound'?'#83765f':'#686e65';
-  dot(1,3,15,6,'#172a22a0');
-  for(let i=0;i<4;i++){const xx=-10+i*6,p=(i%2?pulse:-pulse)*2;stroke(xx,-3,xx+p,4,'#2b3730',2);}
-  stroke(-8,-9,-19,-11+pulse*2,gray,3.5);
-  poly([-13,-11,-6,-17,6,-14,10,-19,14,-13,20,-9,16,-4,5,-4,-4,-1,-11,-4],gray,'#222f28',1.5);
-  poly([7,-14,9,-22,13,-15],gray,'#28342c');dot(14,-10,1.6,1.4,'#f8c46d');
- }else{
-  person(C,0,0,k==='disciple'?'disciple':'uncle',b.t*12+m.phase,1);
-  stroke(5,-9,15,-17,m.hit>0?'#ffcd8c':'#c59b6e',2.4);
-  if(k==='thrower')poly([-10,-17,-6,-30,1,-34,8,-25,10,-17],'#895e48','#3b3229');
- }
- C.restore();
- if((m.elite||m.hp<m.max)&&m.hp>0){const n=elite?40:22;C.fillStyle='#30211a';C.fillRect(m.x-n/2,m.y-29*scale,n,3);C.fillStyle=elite?'#f37f66':'#d99a6e';C.fillRect(m.x-n/2,m.y-29*scale,n*m.hp/m.max,3);}
+ const scale=elite?1.2:k==='boar'?1.04:k==='hound'?.76:.86;
+ const type=isBeast?(k==='boar'?'boar':elite?'alpha':k):
+  elite?'captain':k==='thrower'?'thrower':k==='disciple'?'disciple':'raider';
+ actor(C,{type,x:m.x,y:m.y,face:m.face,size:scale,phase:Math.max(0,(m.gait??0)/(isBeast?3.4:3.8)),
+  moving:!reduced&&m.walking,wind:m.wind>0,hit:m.hit>.07});
+ if((m.elite||m.hp<m.max)&&m.hp>0){const n=elite?40:22,y=m.y-(isBeast?43:57)*scale;C.fillStyle='#30211a';C.fillRect(m.x-n/2,y,n,3);C.fillStyle=elite?'#f37f66':'#d99a6e';C.fillRect(m.x-n/2,y,n*m.hp/m.max,3);}
+
 }
 function draw(){
  if(!w||!h)return;
@@ -188,7 +211,14 @@ function draw(){
   dot(x,y+1,6,3,'#253827a0');
   poly([x-q,y,x,y-q*1.3,x+q,y,x,y+q],berry.heal?'#ff9b77':'#c3d891','#405945');
  }
- for(const m of b.mobs)mob(m);
+ const order=[...b.mobs,b].filter(m=>m.x>cx-66&&m.x<cx+w/z+66&&m.y>cy-20&&m.y<cy+h/z+68).sort((a,b)=>a.y-b.y);
+ for(const m of order){
+  if(m!==b){mob(m);continue;}
+  if(b.inv>0)dot(b.x,b.y+1,16,6,b.dash>0?'#b7e2c393':'#fba16c80');
+  const swinging=b.fx.some(f=>f.kind==='staff'&&f.t>.12&&Math.hypot(f.x-b.x,f.y-b.y)<28);
+  actor(C,{type:'hero',x:b.x,y:b.y,size:.92,face:b.lastFacing,phase:(b.gait??0)/3.6,
+   moving:!reduced&&b.walking,wind:swinging,hit:b.inv>.47&&b.dash<=0});
+ }
  for(const p of b.shots){
   stroke(p.x,p.y,p.x-p.vx*.04,p.y-p.vy*.04,p.enemy?'#ff976d':'#fff1be',p.enemy?2.2:1.45);
   dot(p.x,p.y,p.enemy?3:2.9,p.enemy?3:2.3,p.enemy?'#ffe2a5':'#dac596');
@@ -200,8 +230,6 @@ function draw(){
   else {C.strokeStyle=f.kind==='staff'?'#ffe5a3ee':'#d6f1d9ee';C.lineWidth=f.kind==='staff'?3.5:2.5;C.beginPath();C.arc(0,0,f.r*.86,f.a-f.span,f.a+f.span);C.stroke();C.strokeStyle='#fff5cf55';C.lineWidth=1.3;C.beginPath();C.arc(0,0,f.r*.96,f.a-f.span,f.a+f.span);C.stroke();}
   C.restore();
  }
- if(b.inv>0)dot(b.x,b.y+1,14,6,b.dash>0?'#b7e2c393':'#fba16c80');
- const v=move();person(C,b.x,b.y,'hero',Math.hypot(...v)>.1?b.t*15:0,b.lastFacing);
  for(const n of b.numbers){C.globalAlpha=Math.min(1,n.t*3);C.font='800 13px system-ui';C.textAlign='center';C.lineWidth=2;C.strokeStyle='#26332a';const y=n.y-(.48-n.t)*29;C.strokeText(n.value,n.x,y);C.fillStyle=n.color;C.fillText(n.value,n.x,y);}
  C.globalAlpha=1;C.restore();
  if(b.inv>.46&&b.dash<=0&&!reduced){
@@ -209,3 +237,4 @@ function draw(){
  }
 }
 new ResizeObserver(resized).observe(game);resized();title();
+if('requestIdleCallback' in window)requestIdleCallback(warmSprites,{timeout:1200});else setTimeout(warmSprites,80);

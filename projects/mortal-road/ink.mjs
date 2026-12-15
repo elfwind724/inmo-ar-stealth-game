@@ -90,17 +90,3 @@ export function paint(ch,index){
  }
  return cn;
 }
-export function person(c,x,y,kind,phase=0,dir=1){
- const child=kind==='hero'||kind==='zhang';
- const colors={hero:['#485f54','#859078'],uncle:['#5c6354','#a79462'],zhang:['#707058','#8c856a'],doctor:['#48514a','#a3936a'],disciple:['#674939','#a68a73']};
- const [cloth,edge]=colors[kind]??colors.hero;
- const l=Math.sin(phase)*3;dot(c,x+2,y+6,child?11:14,4,'#18312673');c.save();c.translate(x,y);c.scale(dir,1);
- const k=child?.87:1;c.scale(k,k);
- line(c,-4,0,-4+l,7,'#302d28',3.5);line(c,3,0,3-l,7,'#302d28',3.5);
- path(c,[-8,-17,-3,-21,3,-21,7,-14,9,0,-8,1],cloth,'#26352d',1.1);
- line(c,-7,-9,8,-8,edge,1.4);line(c,0,-17,2,-8,edge,1.15);
- dot(c,0,-23,5.7,6.2,'#c5a37e');dot(c,-.5,-28,5.7,3.7,'#2e342f');dot(c,-1,-31,2.6,2,'#2e342f');
- if(kind==='doctor'){line(c,4,-24,3,-17,'#d0bd99',1.5);line(c,-9,-11,-12,9,'#a28c64',1.7);}
- if(kind==='hero')path(c,[-7,-14,-13,-10,-12,0,-6,0],'#a28a64','#5a513c',1);
- c.restore();
-}
