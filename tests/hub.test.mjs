@@ -149,7 +149,7 @@ test('the Shuihu game publishes its /shuihu/ build with local assets, home route
   assert.match(html, /<title>星宿避难所：灾厄纹章<\/title>/);
   assert.match(html, /src="\/shuihu\/assets\/index-[A-Za-z0-9_-]+\.js"/);
   assert.match(html, /href="\/shuihu\/assets\/index-[A-Za-z0-9_-]+\.css"/);
-  assert.match(html, /<link rel="icon" type="image\/x-icon" href="\/shuihu\/assets\/favicon-[A-Za-z0-9_-]+\.ico"/);
+  assert.match(html, /<link rel="icon" type="image\/x-icon" href="\/shuihu\/favicon\.ico"/);
 
   const document = new JSDOM(html, { url: origin + route }).window.document;
   const home = [...document.querySelectorAll('a')].find((link) => link.getAttribute('href') === '/');
