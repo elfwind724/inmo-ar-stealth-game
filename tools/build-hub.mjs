@@ -54,8 +54,10 @@ const navigationStyles = `
 .hub-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
 .hub-game-home { pointer-events: auto; padding: 8px 11px; border: 1px solid #ffffff42; border-radius: 8px; background: #17191ee6; color: #f4f0e8; font: 12px "Microsoft YaHei", sans-serif; text-decoration: none; white-space: nowrap; }
 .hub-game-home:focus-visible { outline: 2px solid #f4cc78; outline-offset: 3px; }
+.shuihu-home-link { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); z-index: 2147483000; display: none; }
+body[data-state="title"] .shuihu-home-link { display: inline-flex; align-items: center; justify-content: center; }
 .site-footer { gap: 12px; flex-wrap: wrap; }
-@media(max-width:600px) { .hub-game-home { padding: 7px; font-size: 10px; min-height: 35px; } .topbar .brand-caption { display:none; } .topbar .top-actions { gap: 4px; } .topbar .top-actions button { padding-inline: 7px; } }
+@media(max-width:600px) { .hub-game-home { padding: 7px; font-size: 10px; min-height: 35px; } .shuihu-home-link { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); } .topbar .brand-caption { display:none; } .topbar .top-actions { gap: 4px; } .topbar .top-actions button { padding-inline: 7px; } }
 `;
 await fs.writeFile(path.join(publish, 'portal-assets', 'project-navigation.css'), navigationStyles);
 await fs.writeFile(path.join(publish, 'portal-assets', 'project-navigation.js'),
@@ -63,6 +65,16 @@ await fs.writeFile(path.join(publish, 'portal-assets', 'project-navigation.js'),
 
 function includeNavigation(html) {
   return html.replace('</head>', '<link rel="stylesheet" href="/portal-assets/project-navigation.css"></head>');
+}
+
+async function injectShuihuNavigation(destination) {
+  const file = path.join(destination, 'index.html');
+  let html = await fs.readFile(file, 'utf8');
+  if (html.includes('data-shuihu-home')) return;
+  html = includeNavigation(html);
+  html = html.replace(/<body([^>]*)>/,
+    '<body$1><a class="hub-game-home shuihu-home-link" data-shuihu-home href="/" aria-label="返回 Yiage 项目集">← Yiage 项目集</a>');
+  await fs.writeFile(file, html);
 }
 
 async function buildRehearsal(destination) {
@@ -139,6 +151,7 @@ async function buildStaticProject(project, destination) {
     },
   });
   if (project.id === 'downloads') await renderDownloadDirectory(source, destination);
+  if (project.id === 'shuihu') await injectShuihuNavigation(destination);
 }
 
 for (const project of projects) {

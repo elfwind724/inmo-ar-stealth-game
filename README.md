@@ -1,10 +1,14 @@
 # Yiage 项目集
 
-`yiage.vip` 首页展示全部项目。彩排抽号在 `/rehearsal/`，INMO 互动剧场在 `/inmo/`，《汉口·一九八八》在 `/hankou-1988/`。首页卡片来自 `portal/projects.json`，各项目可以独立进入并返回首页。
+`yiage.vip` 首页展示全部项目。彩排抽号在 `/rehearsal/`，INMO 互动剧场在 `/inmo/`，《汉口·一九八八》在 `/hankou-1988/`，《星宿避难所：灾厄纹章》在 `/shuihu/`。首页卡片来自 `portal/projects.json`，各项目可以独立进入并返回首页。
 
 Netlify 执行 `npm run build:hub`，发布 `dist-hub/`。抽号继续使用原有函数和数据库。`npm test` 包含首页导航、分类搜索和抽号流程检查。
 
 以后新增静态项目，把文件放在 `projects/<项目英文名>/`，在 `portal/projects.json` 添加 `id`、`title`、`description`、`category`（`tool` 或 `game`）、`path`（`/<id>/`）、`image`、`action` 和 `source`（`projects/<id>/`）。封面放在 `portal/assets/`，其网页路径为 `/portal-assets/<文件名>`。新项目入口文件使用 `index.html`，项目内部资源使用相对路径。
+
+## 星宿避难所：灾厄纹章
+
+`projects/shuihu/` 是《星宿避难所：灾厄纹章》的网页构建产物，由私有游戏工程按 `vite build --base=/shuihu/` 构建后同步而来，只入库压缩后的静态文件，不含源码或配置。首页卡片文案、封面与 `/shuihu/*` 的 CSP 分别维护在 `portal/projects.json`、`portal/assets/shuihu.webp` 与 `netlify.toml`。`tools/build-hub.mjs` 在发布时向入口页注入标题页可见的「← Yiage 项目集」返回链接（进入游戏后隐藏），并保留游戏原有的 `body[data-state]` 状态机。游戏存档保存在当前浏览器的 `astral_refuge_*` 本地键中，不上传服务器。
 
 ## 汉口·一九八八
 `projects/hankou-1988/` 是独立的静态 Three.js 游戏，涵盖第一章《磁带的另一面》、四站公交、随身册、热干面与弹珠小游戏，以及江雪和第一人称骑行。街坊活动簿新增单车竞速、约伴溜街、拍洋画、踢毽子、修理铺接单、辨街声与可自由走位的掩体雪仗；公交车上可自由转头。 界面以原创图标、九宫格边框与情境动作键组织，活动簿是可导航的九张票。本版加入角色立绘、不同表情、物品插画和雪仗的不同命中反馈，同时修正公汽碰撞、轮渡通航、街边物件和镜头的穿模。引擎与语音、配乐随项目保存，没有外部运行时依赖。存档仅在当前浏览器和域名内；原私有试玩站存档不跨域迁移。历史资料和合成对白说明在游戏手记及 `audio/credits.txt`，Three.js 许可见 `vendor/LICENSE`。

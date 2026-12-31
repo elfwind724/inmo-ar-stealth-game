@@ -141,3 +141,45 @@ test('the AR arena publishes only its local game and all render/input modules', 
   assert.doesNotMatch(html, /chatgpt\.site|signin-with-chatgpt/);
   assert.ok(!(await fs.readdir(path.join(output, 'team-arena-ten'))).some(name => /^(?:qa|test|check|\.openai)/.test(name)));
 });
+
+test('the Shuihu game publishes its /shuihu/ build with local assets, home route and CSP', async () => {
+  const route = '/shuihu/';
+  const projectRoot = path.join(output, 'shuihu');
+  const html = await fs.readFile(path.join(projectRoot, 'index.html'), 'utf8');
+  assert.match(html, /<title>星宿避难所：灾厄纹章<\/title>/);
+  assert.match(html, /src="\/shuihu\/assets\/index-[A-Za-z0-9_-]+\.js"/);
+  assert.match(html, /href="\/shuihu\/assets\/index-[A-Za-z0-9_-]+\.css"/);
+  assert.match(html, /<link rel="icon" type="image\/x-icon" href="\/shuihu\/assets\/favicon-[A-Za-z0-9_-]+\.ico"/);
+
+  const document = new JSDOM(html, { url: origin + route }).window.document;
+  const home = [...document.querySelectorAll('a')].find((link) => link.getAttribute('href') === '/');
+  assert.ok(home, 'Shuihu needs a route back home');
+  assert.ok(home.classList.contains('shuihu-home-link'), 'Shuihu home link must use the title-screen placement');
+  for (const element of document.querySelectorAll('script[src], link[rel="stylesheet"][href]')) {
+    await assertPublishedReference(element.getAttribute('src') ?? element.getAttribute('href'), route);
+  }
+  await assertPublishedReference(document.querySelector('link[rel="icon"]').getAttribute('href'), route);
+  assert.equal(document.querySelector('[onclick]'), null);
+
+  const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.getAttribute('src'));
+  const entry = await fs.readFile(path.join(output, 'shuihu', scripts[0].replace('/shuihu/', '')), 'utf8');
+  assert.match(entry, /\/shuihu\/assets\//, 'Script chunks must stay under the /shuihu/ base');
+  assert.doesNotMatch(entry, /(?<![\w-])\/assets\//, 'No root-absolute /assets/ URLs may leak into the subpath build');
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"][href]')].map((node) => node.getAttribute('href'));
+  assert.match(styles[0], /\/shuihu\/assets\//);
+  const css = await fs.readFile(path.join(output, 'shuihu', styles[0].replace('/shuihu/', '')), 'utf8');
+  for (const font of css.matchAll(/url\((\/shuihu\/assets\/[^)]+\.woff2)\)/g)) {
+    await assertPublishedReference(font[1], route);
+  }
+  assert.ok((await fs.stat(path.join(projectRoot, 'favicon.ico'))).isFile());
+  assert.ok((await fs.stat(path.join(projectRoot, 'art', 'cover_1440x960.webp'))).isFile());
+
+  const netlifyToml = await fs.readFile(path.join(root, 'netlify.toml'), 'utf8');
+  const section = netlifyToml.split('for = "/shuihu/*"')[1];
+  assert.ok(section, 'Shuihu needs its own CSP header section');
+  assert.match(section, /Content-Security-Policy = "[^"]*script-src 'self'/);
+  assert.match(section, /style-src 'self' 'unsafe-inline'/);
+  assert.match(section, /img-src 'self' data: blob:/);
+  assert.match(section, /font-src 'self'/);
+  assert.match(section, /object-src 'none'/);
+});

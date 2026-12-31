@@ -46,5 +46,15 @@
     "image": "/portal-assets/team-arena-ten.webp",
     "action": "进入团建赛",
     "source": "projects/team-arena-ten"
+  },
+  {
+    "id": "shuihu",
+    "title": "星宿避难所：灾厄纹章",
+    "description": "百八星宿聚义山寨：经营工位、地牢刷宝、婚育传承。看十五位义士挑水浣衣、打铁掌勺，把避难所过成烟火人间。",
+    "category": "game",
+    "path": "/shuihu/",
+    "image": "/portal-assets/shuihu.webp",
+    "action": "踏入山寨",
+    "source": "projects/shuihu"
   }
 ]

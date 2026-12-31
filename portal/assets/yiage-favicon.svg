@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Yiage">
+  <rect width="64" height="64" rx="12" fill="#f6f7f2"/>
+  <g transform="rotate(45 32 32)">
+    <rect x="15" y="15" width="15" height="15" rx="3.5" fill="#27262d"/>
+    <rect x="34" y="15" width="15" height="15" rx="3.5" fill="#b5a0e3"/>
+    <rect x="15" y="34" width="15" height="15" rx="3.5" fill="#bedc9c"/>
+    <rect x="34" y="34" width="15" height="15" rx="3.5 3.5 10 3.5" fill="#27262d"/>
+  </g>
+</svg>
