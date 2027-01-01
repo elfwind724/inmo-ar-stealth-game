@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 320" width="180" height="320">
+  <defs>
+    <linearGradient id="w-wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2e1d10"/>
+      <stop offset="0.4" stop-color="#7a5029"/>
+      <stop offset="0.7" stop-color="#5a3a1c"/>
+      <stop offset="1" stop-color="#231509"/>
+    </linearGradient>
+    <linearGradient id="w-wood2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a3018"/>
+      <stop offset="1" stop-color="#1e130a"/>
+    </linearGradient>
+    <linearGradient id="w-roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3a44"/>
+      <stop offset="0.6" stop-color="#22222b"/>
+      <stop offset="1" stop-color="#121218"/>
+    </linearGradient>
+    <linearGradient id="w-cloth" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6222b"/>
+      <stop offset="1" stop-color="#5a0d13"/>
+    </linearGradient>
+    <radialGradient id="w-lantern" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="0.5" stop-color="#f0a53c"/>
+      <stop offset="1" stop-color="#9a3a12"/>
+    </radialGradient>
+  </defs>
+  <!-- ground shadow -->
+  <ellipse cx="92" cy="312" rx="74" ry="9" fill="#050403" opacity="0.55"/>
+  <!-- legs + cross braces -->
+  <path d="M46 306 L68 140 L84 140 L62 306 Z" fill="url(#w-wood)"/>
+  <path d="M134 306 L112 140 L96 140 L118 306 Z" fill="url(#w-wood)"/>
+  <path d="M56 250 L124 250 M60 214 L120 214" stroke="#2a1a0e" stroke-width="7"/>
+  <path d="M55 300 L123 214 M125 300 L57 214" stroke="#3a2513" stroke-width="6" stroke-linecap="round"/>
+  <path d="M55 300 L123 214" stroke="#7a5029" stroke-width="1.4" opacity="0.55"/>
+  <!-- base stones -->
+  <path d="M36 304 Q40 296 52 298 L70 300 L66 312 L38 312 Z" fill="#3a3438"/>
+  <path d="M128 300 Q142 296 150 302 L150 312 L124 312 Z" fill="#332e33"/>
+  <!-- platform -->
+  <rect x="40" y="126" width="100" height="16" rx="2" fill="url(#w-wood2)"/>
+  <rect x="40" y="126" width="100" height="4" fill="#a57a44" opacity="0.7"/>
+  <rect x="44" y="142" width="92" height="7" fill="#1e130a"/>
+  <!-- railings -->
+  <g stroke="#3a2513" stroke-width="5" stroke-linecap="round">
+    <path d="M46 128 L46 98 M70 128 L70 98 M110 128 L110 98 M134 128 L134 98"/>
+  </g>
+  <path d="M42 104 L138 104 M42 118 L138 118" stroke="#6b4724" stroke-width="4" stroke-linecap="round"/>
+  <!-- cabin -->
+  <rect x="62" y="58" width="56" height="58" fill="url(#w-wood2)"/>
+  <rect x="66" y="62" width="48" height="20" fill="#160e07"/>
+  <path d="M74 82 L74 62 M90 82 L90 62 M106 82 L106 62" stroke="#3a2513" stroke-width="3"/>
+  <path d="M62 84 L118 84" stroke="#8a5a2b" stroke-width="3"/>
+  <!-- roof with upturned eaves -->
+  <path d="M34 60 Q56 52 66 36 L114 36 Q124 52 146 60 L132 66 L48 66 Z" fill="url(#w-roof)" stroke="#0d0d12" stroke-width="1.6"/>
+  <path d="M34 60 Q44 52 50 40 M146 60 Q136 52 130 40" stroke="#4a4956" stroke-width="2" fill="none"/>
+  <path d="M62 36 L62 20 L118 20 L118 36 Z" fill="#282832"/>
+  <path d="M58 20 L122 20 L118 14 L62 14 Z" fill="#4a4956"/>
+  <path d="M60 44 L120 44 M70 50 L128 50 M60 56 L132 56" stroke="#111" stroke-width="1" opacity="0.6"/>
+  <circle cx="60" cy="22" r="3" fill="#b9822a"/>
+  <circle cx="120" cy="22" r="3" fill="#b9822a"/>
+  <!-- flag pole + crimson pennant -->
+  <rect x="88" y="0" width="3" height="22" fill="#2a1a0e"/>
+  <path d="M91 2 L128 8 L112 14 L126 22 L91 18 Z" fill="url(#w-cloth)" stroke="#e8b84b" stroke-width="1"/>
+  <!-- ladder -->
+  <g stroke="#6b4724" stroke-width="4" stroke-linecap="round">
+    <path d="M142 306 L152 144 M164 306 L170 144"/>
+    <path d="M144 286 L166 286 M146 262 L167 262 M148 238 L168 238 M149 214 L168 214 M150 190 L169 190 M151 166 L170 166" stroke-width="3.2"/>
+  </g>
+  <!-- hanging lantern -->
+  <path d="M124 104 L124 120" stroke="#1a1210" stroke-width="2"/>
+  <rect x="117" y="120" width="14" height="18" rx="5" fill="url(#w-lantern)" stroke="#3a1a0c" stroke-width="1.2"/>
+  <path d="M117 127 L131 127 M117 131 L131 131" stroke="#7a2a10" stroke-width="1"/>
+  <rect x="120" y="138" width="8" height="3" fill="#3a1a0c"/>
+  <!-- rope coil -->
+  <circle cx="52" cy="150" r="9" fill="none" stroke="#c9b183" stroke-width="3"/>
+  <circle cx="52" cy="150" r="4" fill="none" stroke="#8a7a55" stroke-width="2"/>
+</svg>

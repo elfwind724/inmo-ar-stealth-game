@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 258" width="172" height="258">
+  <defs>
+    <linearGradient id="st-wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a1a0e"/>
+      <stop offset="0.42" stop-color="#7a4e26"/>
+      <stop offset="0.72" stop-color="#5a3a1a"/>
+      <stop offset="1" stop-color="#1e120a"/>
+    </linearGradient>
+    <linearGradient id="st-wood2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a3e22"/>
+      <stop offset="1" stop-color="#241608"/>
+    </linearGradient>
+    <linearGradient id="st-hide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a3630"/>
+      <stop offset="0.55" stop-color="#33241f"/>
+      <stop offset="1" stop-color="#1a1210"/>
+    </linearGradient>
+    <linearGradient id="st-iron" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b0a89a"/>
+      <stop offset="0.5" stop-color="#6a6458"/>
+      <stop offset="1" stop-color="#2e2a24"/>
+    </linearGradient>
+    <linearGradient id="st-flag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b6222b"/>
+      <stop offset="1" stop-color="#5a0d13"/>
+    </linearGradient>
+    <radialGradient id="st-ember" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#ff7a2a" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- ground shadow -->
+  <ellipse cx="88" cy="250" rx="78" ry="8" fill="#050403" opacity="0.6"/>
+  <!-- wheels -->
+  <g>
+    <circle cx="46" cy="234" r="17" fill="none" stroke="#1e1510" stroke-width="8"/>
+    <circle cx="46" cy="234" r="17" fill="none" stroke="#5a4028" stroke-width="2.4"/>
+    <circle cx="126" cy="234" r="17" fill="none" stroke="#1e1510" stroke-width="8"/>
+    <circle cx="126" cy="234" r="17" fill="none" stroke="#5a4028" stroke-width="2.4"/>
+    <g stroke="#3a2818" stroke-width="3">
+      <path d="M46 219 L46 249 M31 234 L61 234 M36 224 L56 244 M56 224 L36 244"/>
+      <path d="M126 219 L126 249 M111 234 L141 234 M116 224 L136 244 M136 224 L116 244"/>
+    </g>
+    <circle cx="46" cy="234" r="4.4" fill="#8a6034"/>
+    <circle cx="126" cy="234" r="4.4" fill="#8a6034"/>
+  </g>
+  <!-- main frame legs (splayed) -->
+  <path d="M30 228 L52 44 L66 44 L48 228 Z" fill="url(#st-wood)"/>
+  <path d="M142 228 L120 44 L106 44 L124 228 Z" fill="url(#st-wood)"/>
+  <path d="M58 228 L68 44 L78 44 L72 228 Z" fill="#3a2614"/>
+  <path d="M114 228 L104 44 L94 44 L100 228 Z" fill="#33220f"/>
+  <!-- cross braces -->
+  <g stroke="#2a1a0c" stroke-width="7" stroke-linecap="round">
+    <path d="M34 200 L140 168"/>
+    <path d="M138 200 L32 168"/>
+    <path d="M40 156 L134 130"/>
+    <path d="M132 156 L38 130"/>
+    <path d="M46 120 L128 100"/>
+    <path d="M126 120 L44 100"/>
+  </g>
+  <g stroke="#8a5e34" stroke-width="1.6" opacity="0.6">
+    <path d="M36 198 L138 167"/>
+    <path d="M42 154 L132 129"/>
+  </g>
+  <!-- hide-covered lower front (padded mantlet) -->
+  <path d="M42 214 L54 138 L118 138 L130 214 Z" fill="url(#st-hide)" stroke="#0e0a08" stroke-width="2.4"/>
+  <g stroke="#1a1210" stroke-width="1.6" opacity="0.7">
+    <path d="M60 142 L56 212 M86 142 L86 212 M112 142 L116 212"/>
+    <path d="M52 166 L120 166 M48 190 L124 190"/>
+  </g>
+  <!-- iron studs & rivets -->
+  <g fill="#c9b48a" stroke="#5a4a2e" stroke-width="0.8">
+    <circle cx="58" cy="152" r="2.6"/><circle cx="86" cy="150" r="2.6"/><circle cx="114" cy="152" r="2.6"/>
+    <circle cx="55" cy="176" r="2.6"/><circle cx="86" cy="174" r="2.6"/><circle cx="117" cy="176" r="2.6"/>
+    <circle cx="51" cy="200" r="2.6"/><circle cx="86" cy="198" r="2.6"/><circle cx="121" cy="200" r="2.6"/>
+  </g>
+  <!-- scorch marks -->
+  <g fill="#0c0806" opacity="0.65">
+    <ellipse cx="74" cy="200" rx="12" ry="8" transform="rotate(-18 74 200)"/>
+    <ellipse cx="112" cy="160" rx="8" ry="12" transform="rotate(14 112 160)"/>
+  </g>
+  <!-- upper fighting platform -->
+  <rect x="42" y="44" width="88" height="12" rx="2" fill="url(#st-wood2)"/>
+  <rect x="42" y="44" width="88" height="3.4" fill="#b98a52" opacity="0.75"/>
+  <rect x="46" y="56" width="80" height="6" fill="#1e130a"/>
+  <!-- mantlets / shields on the platform -->
+  <g>
+    <rect x="48" y="14" width="22" height="32" rx="3" fill="#3e3028" stroke="#120e0c" stroke-width="2"/>
+    <rect x="56" y="20" width="6" height="20" fill="#5a4a38"/>
+    <circle cx="59" cy="22" r="2.4" fill="#c9b48a"/>
+    <rect x="74" y="8" width="24" height="38" rx="3" fill="#4a3a30" stroke="#120e0c" stroke-width="2"/>
+    <path d="M78 16 Q86 10 94 16 L94 38 L78 38 Z" fill="#5a4636" opacity="0.7"/>
+    <circle cx="86" cy="26" r="3.4" fill="#c9b48a"/>
+    <rect x="102" y="14" width="22" height="32" rx="3" fill="#3a2e26" stroke="#120e0c" stroke-width="2"/>
+    <rect x="110" y="20" width="6" height="20" fill="#5a4a38"/>
+    <circle cx="113" cy="22" r="2.4" fill="#c9b48a"/>
+  </g>
+  <!-- top crossbeam + roof -->
+  <rect x="34" y="42" width="104" height="8" rx="2" fill="#3a2614"/>
+  <path d="M22 42 Q40 34 50 20 L122 20 Q132 34 150 42 L138 48 L34 48 Z" fill="#28222a" stroke="#0e0c12" stroke-width="2"/>
+  <path d="M22 42 Q32 34 38 24 M150 42 Q140 34 134 24" fill="none" stroke="#4a4450" stroke-width="2"/>
+  <path d="M50 20 L54 10 L118 10 L122 20 Z" fill="#3a3440"/>
+  <path d="M48 10 L124 10 L120 6 L52 6 Z" fill="#5a5460"/>
+  <!-- flag pole + crimson pennant -->
+  <rect x="84" y="0" width="3.4" height="12" fill="#2a1a0e"/>
+  <path d="M88 1 L124 7 L108 13 L122 21 L88 17 Z" fill="url(#st-flag)" stroke="#e8b84b" stroke-width="1.2"/>
+  <!-- long ladder fixed to the side -->
+  <g stroke="#8a5e34" stroke-width="4" stroke-linecap="round">
+    <path d="M140 230 L150 40"/>
+    <path d="M158 232 L166 40"/>
+  </g>
+  <g stroke="#6a4526" stroke-width="2.8" stroke-linecap="round">
+    <path d="M142 214 L160 214 M143 194 L161 194 M144 174 L162 174 M145 154 L163 154 M146 134 L164 134 M147 114 L165 114 M148 94 L166 94 M149 74 L167 74 M150 54 L168 54"/>
+  </g>
+  <!-- tow ropes -->
+  <path d="M30 86 Q12 140 16 216" fill="none" stroke="#b99a62" stroke-width="2.4" opacity="0.8"/>
+  <path d="M142 150 Q158 180 152 226" fill="none" stroke="#b99a62" stroke-width="2.2" opacity="0.7"/>
+  <!-- burning embers at the base -->
+  <ellipse cx="86" cy="236" rx="70" ry="22" fill="url(#st-ember)"/>
+  <g fill="#ffb347">
+    <path d="M34 234 L38 220 L44 232 L48 218 L54 234 Z"/>
+    <path d="M120 236 L124 222 L130 234 L134 220 L140 236 Z"/>
+  </g>
+  <g fill="#fff0b0">
+    <path d="M38 232 L40 224 L43 232 Z"/>
+    <path d="M126 234 L128 226 L131 234 Z"/>
+  </g>
+  <!-- small sparks -->
+  <g fill="#ffd27a">
+    <circle cx="64" cy="168" r="1.8"/><circle cx="100" cy="148" r="1.6"/><circle cx="146" cy="120" r="1.8"/><circle cx="22" cy="112" r="1.6"/><circle cx="70" cy="96" r="1.4"/>
+  </g>
+</svg>
