@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="340" viewBox="0 0 280 340">
+  <defs>
+    <linearGradient id="ptTrunk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d4a2c"/>
+      <stop offset="0.45" stop-color="#4f3018"/>
+      <stop offset="1" stop-color="#2c1a0d"/>
+    </linearGradient>
+    <linearGradient id="ptBarkLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b08052" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#6d4a2c" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ptBlossomA" cx="45%" cy="40%" r="62%">
+      <stop offset="0" stop-color="#fff1f5"/>
+      <stop offset="0.55" stop-color="#f8bfd0"/>
+      <stop offset="1" stop-color="#e17fa0"/>
+    </radialGradient>
+    <radialGradient id="ptBlossomB" cx="45%" cy="40%" r="62%">
+      <stop offset="0" stop-color="#ffe4ec"/>
+      <stop offset="0.6" stop-color="#f4a6bf"/>
+      <stop offset="1" stop-color="#c9547e"/>
+    </radialGradient>
+    <linearGradient id="ptLeaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#89a95a"/>
+      <stop offset="1" stop-color="#3f5d2e"/>
+    </linearGradient>
+    <radialGradient id="ptGroundShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#14100a" stop-opacity="0.5"/>
+      <stop offset="0.7" stop-color="#14100a" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#14100a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- ground contact shadow -->
+  <ellipse cx="140" cy="318" rx="74" ry="22" fill="url(#ptGroundShadow)"/>
+
+  <!-- gnarled trunk & spreading branches -->
+  <g stroke="#24140a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M116 318 C118 294 126 276 132 256 C136 240 128 226 118 210 C108 194 96 184 86 170 C104 172 120 184 134 200 C136 184 138 168 146 152 C154 168 160 190 160 214 C164 236 156 258 152 278 C150 294 150 306 152 318 Z" fill="url(#ptTrunk)"/>
+    <path d="M126 238 C104 222 82 210 54 202 C78 196 104 202 128 216 Z" fill="url(#ptTrunk)"/>
+    <path d="M156 228 C176 204 202 188 232 182 C214 200 194 218 168 244 Z" fill="url(#ptTrunk)"/>
+    <path d="M138 196 C124 170 112 146 112 112 C122 134 140 156 152 180 Z" fill="url(#ptTrunk)"/>
+    <path d="M160 196 C176 172 196 152 216 138 C204 160 188 182 172 208 Z" fill="url(#ptTrunk)"/>
+    <path d="M70 190 C58 168 52 150 54 126 C64 146 78 164 94 180 Z" fill="url(#ptTrunk)"/>
+    <path d="M206 170 C222 154 240 146 258 142 C242 158 228 174 218 190 Z" fill="url(#ptTrunk)"/>
+  </g>
+  <!-- bark highlights & knots -->
+  <g fill="url(#ptBarkLight)" opacity="0.8">
+    <path d="M126 298 C128 278 136 262 140 244 C138 270 136 290 138 306 Z"/>
+    <path d="M146 238 C150 220 156 204 160 190 C162 212 158 232 152 250 Z"/>
+    <path d="M104 214 C90 206 78 202 64 198 C84 200 104 208 122 220 Z"/>
+  </g>
+  <g stroke="#2c1a0d" stroke-width="1.4" fill="none" opacity="0.65">
+    <path d="M134 286 C140 274 140 260 136 248"/>
+    <path d="M126 268 C134 258 142 250 148 240"/>
+    <ellipse cx="146" cy="268" rx="5" ry="7"/>
+    <ellipse cx="132" cy="234" rx="4" ry="5.5"/>
+  </g>
+
+  <!-- foliage: soft green masses behind blossoms -->
+  <g fill="url(#ptLeaf)" opacity="0.92">
+    <ellipse cx="96" cy="140" rx="32" ry="20" transform="rotate(-24 96 140)"/>
+    <ellipse cx="184" cy="128" rx="34" ry="21" transform="rotate(22 184 128)"/>
+    <ellipse cx="228" cy="164" rx="28" ry="17" transform="rotate(16 228 164)"/>
+    <ellipse cx="58" cy="168" rx="27" ry="16" transform="rotate(-16 58 168)"/>
+    <ellipse cx="140" cy="104" rx="40" ry="22"/>
+    <ellipse cx="120" cy="182" rx="22" ry="13" transform="rotate(-30 120 182)"/>
+    <ellipse cx="204" cy="188" rx="23" ry="13" transform="rotate(28 204 188)"/>
+    <ellipse cx="164" cy="150" rx="26" ry="15" transform="rotate(10 164 150)"/>
+  </g>
+  <g fill="#b7cf86" opacity="0.55">
+    <ellipse cx="84" cy="128" rx="14" ry="7" transform="rotate(-24 84 128)"/>
+    <ellipse cx="190" cy="114" rx="15" ry="7" transform="rotate(22 190 114)"/>
+    <ellipse cx="144" cy="92" rx="16" ry="7"/>
+    <ellipse cx="232" cy="152" rx="11" ry="5" transform="rotate(16 232 152)"/>
+  </g>
+
+  <!-- blossom clusters -->
+  <g stroke="#8c2f55" stroke-width="1" opacity="0.9">
+    <!-- cluster 1 (top-left) -->
+    <circle cx="88" cy="116" r="10" fill="url(#ptBlossomA)"/>
+    <circle cx="74" cy="126" r="8" fill="url(#ptBlossomB)"/>
+    <circle cx="102" cy="104" r="9" fill="url(#ptBlossomB)"/>
+    <circle cx="108" cy="124" r="7.5" fill="url(#ptBlossomA)"/>
+    <circle cx="70" cy="140" r="7" fill="url(#ptBlossomA)"/>
+    <circle cx="92" cy="136" r="6" fill="url(#ptBlossomB)"/>
+    <!-- cluster 2 (top-center) -->
+    <circle cx="140" cy="82" r="11" fill="url(#ptBlossomA)"/>
+    <circle cx="124" cy="94" r="8.5" fill="url(#ptBlossomB)"/>
+    <circle cx="156" cy="94" r="8" fill="url(#ptBlossomA)"/>
+    <circle cx="142" cy="104" r="7" fill="url(#ptBlossomB)"/>
+    <circle cx="170" cy="86" r="7.5" fill="url(#ptBlossomB)"/>
+    <!-- cluster 3 (top-right) -->
+    <circle cx="196" cy="108" r="10" fill="url(#ptBlossomB)"/>
+    <circle cx="212" cy="118" r="9" fill="url(#ptBlossomA)"/>
+    <circle cx="186" cy="124" r="8" fill="url(#ptBlossomA)"/>
+    <circle cx="204" cy="134" r="7" fill="url(#ptBlossomB)"/>
+    <circle cx="228" cy="108" r="7.5" fill="url(#ptBlossomA)"/>
+    <!-- cluster 4 (right-mid) -->
+    <circle cx="238" cy="176" r="9.5" fill="url(#ptBlossomA)"/>
+    <circle cx="252" cy="162" r="7.5" fill="url(#ptBlossomB)"/>
+    <circle cx="224" cy="192" r="8" fill="url(#ptBlossomB)"/>
+    <circle cx="244" cy="192" r="6.5" fill="url(#ptBlossomA)"/>
+    <!-- cluster 5 (left-mid) -->
+    <circle cx="56" cy="176" r="9" fill="url(#ptBlossomB)"/>
+    <circle cx="42" cy="162" r="7" fill="url(#ptBlossomA)"/>
+    <circle cx="72" cy="188" r="7.5" fill="url(#ptBlossomA)"/>
+    <circle cx="50" cy="194" r="6" fill="url(#ptBlossomB)"/>
+    <!-- cluster 6 (lower-mid) -->
+    <circle cx="118" cy="184" r="8.5" fill="url(#ptBlossomA)"/>
+    <circle cx="132" cy="166" r="7.5" fill="url(#ptBlossomB)"/>
+    <circle cx="104" cy="198" r="6.5" fill="url(#ptBlossomB)"/>
+    <circle cx="146" cy="190" r="6" fill="url(#ptBlossomA)"/>
+    <circle cx="164" cy="170" r="7.5" fill="url(#ptBlossomB)"/>
+    <circle cx="180" cy="196" r="6.5" fill="url(#ptBlossomA)"/>
+  </g>
+  <!-- blossom centres / stamens -->
+  <g fill="#b3406b" opacity="0.8">
+    <circle cx="88" cy="116" r="1.7"/><circle cx="140" cy="82" r="1.9"/><circle cx="196" cy="108" r="1.7"/>
+    <circle cx="238" cy="176" r="1.6"/><circle cx="56" cy="176" r="1.6"/><circle cx="118" cy="184" r="1.5"/>
+    <circle cx="212" cy="118" r="1.5"/><circle cx="74" cy="126" r="1.3"/><circle cx="204" cy="134" r="1.3"/>
+  </g>
+  <!-- petal highlights & few loose petals -->
+  <g fill="#fff7fa" opacity="0.85">
+    <ellipse cx="84" cy="110" rx="4.2" ry="2.6" transform="rotate(-30 84 110)"/>
+    <ellipse cx="136" cy="76" rx="4.6" ry="2.8" transform="rotate(-30 136 76)"/>
+    <ellipse cx="192" cy="102" rx="4" ry="2.5" transform="rotate(-30 192 102)"/>
+    <ellipse cx="234" cy="170" rx="3.8" ry="2.3" transform="rotate(-30 234 170)"/>
+    <ellipse cx="52" cy="170" rx="3.6" ry="2.2" transform="rotate(-30 52 170)"/>
+  </g>
+  <g fill="#f7bfd1" opacity="0.9">
+    <ellipse cx="196" cy="236" rx="3.6" ry="2" transform="rotate(24 196 236)"/>
+    <ellipse cx="226" cy="262" rx="3" ry="1.7" transform="rotate(-18 226 262)"/>
+    <ellipse cx="72" cy="250" rx="3.2" ry="1.8" transform="rotate(30 72 250)"/>
+    <ellipse cx="98" cy="292" rx="2.8" ry="1.6" transform="rotate(-20 98 292)"/>
+    <ellipse cx="242" cy="300" rx="3" ry="1.7" transform="rotate(12 242 300)"/>
+  </g>
+  <!-- broken branch twigs -->
+  <g stroke="#2c1a0d" stroke-width="1.8" fill="none" stroke-linecap="round">
+    <path d="M90 176 C80 160 74 144 74 128"/>
+    <path d="M184 150 C198 138 214 132 230 132"/>
+    <path d="M150 118 C154 100 160 88 170 76"/>
+  </g>
+</svg>

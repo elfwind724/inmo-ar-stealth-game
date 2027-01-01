@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="380" viewBox="0 0 280 380">
+  <defs>
+    <linearGradient id="wlBranch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a4a2a"/>
+      <stop offset="1" stop-color="#2f3418"/>
+    </linearGradient>
+    <linearGradient id="wlLeafA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9d78a"/>
+      <stop offset="0.55" stop-color="#8fa855"/>
+      <stop offset="1" stop-color="#566d32"/>
+    </linearGradient>
+    <linearGradient id="wlLeafB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9fb46a"/>
+      <stop offset="1" stop-color="#3f5527"/>
+    </linearGradient>
+  </defs>
+  <!-- hanging willow branches (top-anchored curtain; drawn over the stream bank as foreground) -->
+  <g stroke="url(#wlBranch)" stroke-linecap="round" fill="none">
+    <path d="M26 0 C34 70 20 150 42 238 C46 258 48 274 46 292" stroke-width="3.4"/>
+    <path d="M62 0 C50 82 72 168 58 262 C55 282 54 300 58 322" stroke-width="3.2"/>
+    <path d="M104 0 C118 74 96 168 114 252 C118 274 120 290 114 314" stroke-width="3.6"/>
+    <path d="M144 0 C134 88 158 172 142 268 C138 290 138 304 142 328" stroke-width="3.2"/>
+    <path d="M186 0 C198 80 176 168 194 258 C198 278 200 294 194 314" stroke-width="3.4"/>
+    <path d="M224 0 C212 76 236 152 220 240 C216 262 214 276 220 298" stroke-width="3"/>
+    <path d="M258 0 C270 84 250 160 264 246 C268 268 268 282 264 304" stroke-width="2.8"/>
+  </g>
+  <!-- leaf blades: alternating along each hanging strand -->
+  <g>
+    <!-- strand 1 -->
+    <g fill="url(#wlLeafA)">
+      <ellipse cx="30" cy="38" rx="3.2" ry="12" transform="rotate(18 30 38)"/>
+      <ellipse cx="20" cy="66" rx="3.2" ry="13" transform="rotate(-20 20 66)"/>
+      <ellipse cx="34" cy="98" rx="3.4" ry="14" transform="rotate(22 34 98)"/>
+      <ellipse cx="22" cy="132" rx="3.3" ry="14" transform="rotate(-18 22 132)"/>
+      <ellipse cx="36" cy="166" rx="3.5" ry="15" transform="rotate(20 36 166)"/>
+      <ellipse cx="26" cy="200" rx="3.4" ry="14" transform="rotate(-16 26 200)"/>
+      <ellipse cx="42" cy="232" rx="3.5" ry="15" transform="rotate(18 42 232)"/>
+      <ellipse cx="40" cy="264" rx="3.2" ry="13" transform="rotate(-12 40 264)"/>
+      <ellipse cx="47" cy="288" rx="3" ry="12" transform="rotate(8 47 288)"/>
+    </g>
+    <!-- strand 2 -->
+    <g fill="url(#wlLeafB)">
+      <ellipse cx="60" cy="46" rx="3.3" ry="13" transform="rotate(-20 60 46)"/>
+      <ellipse cx="68" cy="82" rx="3.4" ry="14" transform="rotate(20 68 82)"/>
+      <ellipse cx="58" cy="118" rx="3.4" ry="14" transform="rotate(-18 58 118)"/>
+      <ellipse cx="72" cy="154" rx="3.5" ry="15" transform="rotate(18 72 154)"/>
+      <ellipse cx="62" cy="190" rx="3.4" ry="14" transform="rotate(-16 62 190)"/>
+      <ellipse cx="60" cy="226" rx="3.5" ry="15" transform="rotate(16 60 226)"/>
+      <ellipse cx="57" cy="262" rx="3.3" ry="14" transform="rotate(-12 57 262)"/>
+      <ellipse cx="58" cy="296" rx="3" ry="12" transform="rotate(8 58 296)"/>
+      <ellipse cx="57" cy="318" rx="2.6" ry="10" transform="rotate(-6 57 318)"/>
+    </g>
+    <!-- strand 3 -->
+    <g fill="url(#wlLeafA)">
+      <ellipse cx="108" cy="34" rx="3.4" ry="14" transform="rotate(18 108 34)"/>
+      <ellipse cx="96" cy="70" rx="3.4" ry="14" transform="rotate(-20 96 70)"/>
+      <ellipse cx="112" cy="106" rx="3.6" ry="15" transform="rotate(20 112 106)"/>
+      <ellipse cx="100" cy="142" rx="3.6" ry="15" transform="rotate(-18 100 142)"/>
+      <ellipse cx="114" cy="178" rx="3.7" ry="16" transform="rotate(18 114 178)"/>
+      <ellipse cx="102" cy="214" rx="3.6" ry="15" transform="rotate(-16 102 214)"/>
+      <ellipse cx="116" cy="248" rx="3.5" ry="15" transform="rotate(14 116 248)"/>
+      <ellipse cx="114" cy="282" rx="3.2" ry="13" transform="rotate(-8 114 282)"/>
+      <ellipse cx="114" cy="308" rx="2.8" ry="11" transform="rotate(6 114 308)"/>
+    </g>
+    <!-- strand 4 -->
+    <g fill="url(#wlLeafB)">
+      <ellipse cx="144" cy="40" rx="3.4" ry="14" transform="rotate(-18 144 40)"/>
+      <ellipse cx="154" cy="76" rx="3.5" ry="15" transform="rotate(20 154 76)"/>
+      <ellipse cx="140" cy="112" rx="3.5" ry="15" transform="rotate(-18 140 112)"/>
+      <ellipse cx="158" cy="148" rx="3.6" ry="16" transform="rotate(18 158 148)"/>
+      <ellipse cx="146" cy="186" rx="3.6" ry="15" transform="rotate(-16 146 186)"/>
+      <ellipse cx="144" cy="222" rx="3.6" ry="16" transform="rotate(16 144 222)"/>
+      <ellipse cx="140" cy="258" rx="3.4" ry="15" transform="rotate(-12 140 258)"/>
+      <ellipse cx="142" cy="294" rx="3.1" ry="13" transform="rotate(8 142 294)"/>
+      <ellipse cx="142" cy="322" rx="2.6" ry="10" transform="rotate(-6 142 322)"/>
+    </g>
+    <!-- strand 5 -->
+    <g fill="url(#wlLeafA)">
+      <ellipse cx="188" cy="36" rx="3.4" ry="14" transform="rotate(18 188 36)"/>
+      <ellipse cx="178" cy="72" rx="3.4" ry="14" transform="rotate(-20 178 72)"/>
+      <ellipse cx="196" cy="108" rx="3.6" ry="15" transform="rotate(20 196 108)"/>
+      <ellipse cx="182" cy="144" rx="3.6" ry="15" transform="rotate(-18 182 144)"/>
+      <ellipse cx="198" cy="180" rx="3.7" ry="16" transform="rotate(18 198 180)"/>
+      <ellipse cx="186" cy="216" rx="3.6" ry="15" transform="rotate(-16 186 216)"/>
+      <ellipse cx="198" cy="250" rx="3.5" ry="15" transform="rotate(14 198 250)"/>
+      <ellipse cx="195" cy="284" rx="3.2" ry="13" transform="rotate(-8 195 284)"/>
+      <ellipse cx="194" cy="308" rx="2.7" ry="11" transform="rotate(6 194 308)"/>
+    </g>
+    <!-- strand 6 -->
+    <g fill="url(#wlLeafB)">
+      <ellipse cx="224" cy="42" rx="3.3" ry="13" transform="rotate(-18 224 42)"/>
+      <ellipse cx="232" cy="78" rx="3.4" ry="14" transform="rotate(20 232 78)"/>
+      <ellipse cx="220" cy="114" rx="3.4" ry="14" transform="rotate(-18 220 114)"/>
+      <ellipse cx="236" cy="150" rx="3.5" ry="15" transform="rotate(18 236 150)"/>
+      <ellipse cx="224" cy="186" rx="3.5" ry="15" transform="rotate(-16 224 186)"/>
+      <ellipse cx="220" cy="222" rx="3.5" ry="15" transform="rotate(16 220 222)"/>
+      <ellipse cx="218" cy="256" rx="3.3" ry="14" transform="rotate(-12 218 256)"/>
+      <ellipse cx="219" cy="288" rx="3" ry="12" transform="rotate(8 219 288)"/>
+      <ellipse cx="220" cy="310" rx="2.5" ry="10" transform="rotate(-6 220 310)"/>
+    </g>
+    <!-- strand 7 -->
+    <g fill="url(#wlLeafA)">
+      <ellipse cx="258" cy="40" rx="3.2" ry="13" transform="rotate(18 258 40)"/>
+      <ellipse cx="250" cy="76" rx="3.3" ry="14" transform="rotate(-20 250 76)"/>
+      <ellipse cx="266" cy="112" rx="3.4" ry="14" transform="rotate(20 266 112)"/>
+      <ellipse cx="254" cy="148" rx="3.4" ry="14" transform="rotate(-18 254 148)"/>
+      <ellipse cx="266" cy="182" rx="3.4" ry="15" transform="rotate(18 266 182)"/>
+      <ellipse cx="256" cy="218" rx="3.4" ry="14" transform="rotate(-16 256 218)"/>
+      <ellipse cx="264" cy="252" rx="3.2" ry="14" transform="rotate(14 264 252)"/>
+      <ellipse cx="263" cy="286" rx="3" ry="12" transform="rotate(-8 263 286)"/>
+      <ellipse cx="264" cy="304" rx="2.5" ry="10" transform="rotate(6 264 304)"/>
+    </g>
+  </g>
+  <!-- leaf midribs & warm highlights -->
+  <g stroke="#e4edb6" stroke-width="0.9" opacity="0.55" fill="none">
+    <path d="M104 24 C110 80 100 160 114 240"/>
+    <path d="M144 30 C136 96 154 170 142 260"/>
+    <path d="M186 26 C196 88 180 168 194 250"/>
+    <path d="M62 36 C56 96 70 170 58 256"/>
+  </g>
+  <g fill="#f3f7c8" opacity="0.5">
+    <ellipse cx="106" cy="44" rx="1.2" ry="4" transform="rotate(18 106 44)"/>
+    <ellipse cx="112" cy="174" rx="1.2" ry="4" transform="rotate(18 112 174)"/>
+    <ellipse cx="146" cy="60" rx="1.2" ry="4" transform="rotate(-18 146 60)"/>
+    <ellipse cx="188" cy="150" rx="1.2" ry="4" transform="rotate(18 188 150)"/>
+    <ellipse cx="36" cy="140" rx="1.1" ry="3.6" transform="rotate(-18 36 140)"/>
+    <ellipse cx="228" cy="120" rx="1.1" ry="3.6" transform="rotate(-18 228 120)"/>
+  </g>
+  <!-- soft leaf tips & drifting catkin buds -->
+  <g fill="#e8e4a8" opacity="0.8">
+    <ellipse cx="84" cy="210" rx="2" ry="5" transform="rotate(26 84 210)"/>
+    <ellipse cx="168" cy="230" rx="2" ry="5" transform="rotate(-24 168 230)"/>
+    <ellipse cx="240" cy="200" rx="1.8" ry="4.5" transform="rotate(22 240 200)"/>
+  </g>
+</svg>
